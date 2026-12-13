@@ -33,13 +33,17 @@ npm run dev
 
 An NPC is in the pool when it has one fixed spot on a continent (all spawns within 120 yd), a unique name, and is either interactable or elite/rare.
 
+NPCs that walk a route (cmangos `creature_movement` waypoints reaching more than 60 yd from the spawn, 248 of them) carry it as `routes`. A guess is measured to the nearest spot on the route, and the route is drawn once the guess is locked in.
+
 Fame is a score from the quest tables: each distinct quest an NPC gives, ends or is the target of counts, low-level quests count more, and class, profession and repeatable quests count little. Faction leaders, world bosses, flight masters and innkeepers get a bonus. A score of 6 or more is famous, 1 or more is lesser known, the rest are obscure. The `icons` list in `scripts/build-data.mjs` forces a few names the score misses (Hogger, Mankrik) into the famous tier.
 
 The same command writes `public/maps.json`: the world bounds of every zone and city map (`scripts/map-bounds.json`, taken from the Classic Era client's `UiMapAssignment` table via wago.tools) plus a 100 yd grid saying which zone each spot belongs to, built from pfQuest's spawn coordinates.
 
 ## Map
 
-The top level is the game's single world map with both continents. Zooming in over a zone opens that zone's in-game map, and zooming in over a capital city on a zone map opens the city map. Zoom out, right-click, or the arrow in the map label goes back up a level. A pin can be dropped at any level.
+The top level is the game's single world map with both continents. Clicking a zone, or zooming in over it, opens that zone's in-game map, and doing the same over a capital city on a zone map opens the city map. Zoom out, right-click, or the arrow in the map label goes back up a level. A click anywhere else drops the pin.
+
+Zone borders on the world map are traced in the browser from the same 100 yd grid (`src/regions.ts`), after a majority vote smooths it, so a click lands in the zone the lines show. Borders are drawn only between two zones, not along coasts.
 
 The map art is about 1002 px wide, which is the game's own size, so zoom stops once an image is shown at 1.5x that (`MAX_UPSCALE` in `src/board.ts`).
 

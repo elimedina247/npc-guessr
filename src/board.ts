@@ -1,5 +1,14 @@
 import type { Atlas, Zone } from './atlas'
-import { WORLD_ART, WORLD_HEIGHT, WORLD_WIDTH, distanceBetween, fromBoard, toBoard, type Point } from './geo'
+import {
+  WORLD_ART,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+  distanceBetween,
+  fromBoard,
+  pointsOf,
+  toBoard,
+  type Point,
+} from './geo'
 
 interface Frame {
   left: number
@@ -23,6 +32,25 @@ const WORLD_NAME = 'Azeroth'
 
 const worldFrame: Frame = { left: 0, top: 0, width: WORLD_WIDTH, height: WORLD_HEIGHT }
 
+const spot = (bx: number, by: number) => `${bx.toFixed(2)} ${by.toFixed(2)}`
+
+function curve(points: Point[]) {
+  const spots = points.map(toBoard)
+  const last = spots.length - 1
+  const closed = last > 2 && spots[0].bx === spots[last].bx && spots[0].by === spots[last].by
+  const ring = closed ? spots.slice(0, last) : spots
+  const between = (i: number) => {
+    const a = ring[i % ring.length]
+    const b = ring[(i + 1) % ring.length]
+    return spot((a.bx + b.bx) / 2, (a.by + b.by) / 2)
+  }
+  if (closed) {
+    return `M${between(ring.length - 1)}${ring.map((at, i) => `Q${spot(at.bx, at.by)} ${between(i)}`).join('')}Z`
+  }
+  const bends = ring.slice(1, last).map((at, i) => `Q${spot(at.bx, at.by)} ${between(i + 1)}`)
+  return `M${spot(ring[0].bx, ring[0].by)}${bends.join('')}L${spot(ring[last].bx, ring[last].by)}`
+}
+
 const pinArt = `<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1C5.9 1 1 5.9 1 12c0 8.2 11 19 11 19s11-10.8 11-19C23 5.9 18.1 1 12 1z"/><circle cx="12" cy="12" r="4"/></svg>`
 
 export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Point) => void) {
@@ -30,8 +58,9 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
     <div class="world" style="width:${WORLD_WIDTH}px;height:${WORLD_HEIGHT}px">
       <img class="world-art" src="${WORLD_ART}" alt="${WORLD_NAME}" draggable="false" referrerpolicy="no-referrer"
         style="width:${WORLD_WIDTH}px;height:${WORLD_HEIGHT}px" />
+      <svg class="borders" viewBox="0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}" width="${WORLD_WIDTH}" height="${WORLD_HEIGHT}"><path class="glow" /><path class="ink" /></svg>
       <div class="shade"></div>
-      <svg class="trace" viewBox="0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}" width="${WORLD_WIDTH}" height="${WORLD_HEIGHT}"><line /></svg>
+      <svg class="trace" viewBox="0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}" width="${WORLD_WIDTH}" height="${WORLD_HEIGHT}"><path class="route casing" /><path class="route" /><line /></svg>
       <div class="pin guess" hidden>${pinArt}</div>
       <div class="pin answer" hidden>${pinArt}</div>
     </div>
@@ -45,11 +74,14 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
     </div>`
 
   const world = host.querySelector<HTMLElement>('.world')!
+  const outline = atlas.borders.map(curve).join('')
+  host.querySelectorAll('.borders path').forEach((path) => path.setAttribute('d', outline))
   const shade = host.querySelector<HTMLElement>('.shade')!
   const guessPin = host.querySelector<HTMLElement>('.pin.guess')!
   const answerPin = host.querySelector<HTMLElement>('.pin.answer')!
   const trace = host.querySelector<SVGSVGElement>('.trace')!
   const line = trace.querySelector('line')!
+  const routeLines = trace.querySelectorAll('.route')
   const placeName = host.querySelector<HTMLElement>('.place span')!
   const outButton = host.querySelector<HTMLButtonElement>('.place .out')!
 
@@ -135,10 +167,9 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
 
   function childAt(point: Point | null): Zone | null {
     if (!point) return null
+    if (!level) return atlas.regionAt(point)
     const zone = atlas.zoneAt(point)
-    if (!zone) return null
-    if (!level) return atlas.hostOf(zone) ?? zone
-    return zone.host === level.id ? zone : null
+    return zone && zone.host === level.id ? zone : null
   }
 
   function warm(zone: Zone) {
@@ -152,6 +183,7 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
   function describe(hovered: Zone | null) {
     placeName.textContent = (hovered ?? level)?.name ?? WORLD_NAME
     outButton.hidden = !level
+    host.classList.toggle('opens', hovered !== null)
   }
 
   function showArt(zone: Zone | null) {
@@ -308,9 +340,11 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
   const release = (event: PointerEvent) => {
     if (!pointers.has(event.pointerId)) return
     pointers.delete(event.pointerId)
-    if (event.type === 'pointerup' && pointers.size === 0 && !pinched && travel <= PAN_THRESHOLD) {
-      pickAt(event.clientX, event.clientY)
-    }
+    if (event.type !== 'pointerup' || pointers.size > 0 || pinched || travel > PAN_THRESHOLD) return
+    if (performance.now() < cooldownUntil) return
+    const child = childAt(pointAt(event.clientX, event.clientY))
+    if (child) enter(child)
+    else pickAt(event.clientX, event.clientY)
   }
   host.addEventListener('pointerup', release)
   host.addEventListener('pointercancel', release)
@@ -378,11 +412,12 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
       guess = null
       guessPin.hidden = true
       answerPin.hidden = true
-      trace.classList.remove('shown')
+      line.classList.remove('shown')
+      for (const path of routeLines) path.classList.remove('shown')
       setLevel(null)
       glide(fit)
     },
-    reveal(guessed: Point, answer: Point, zoneId: number) {
+    reveal(guessed: Point, answer: Point, zoneId: number, routes: number[][] = []) {
       guess = guessed
       place(guessPin, guessed)
       place(answerPin, answer)
@@ -392,13 +427,23 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
       line.setAttribute('y1', String(from.by))
       line.setAttribute('x2', String(to.bx))
       line.setAttribute('y2', String(to.by))
-      trace.classList.toggle('shown', distanceBetween(guessed, answer) !== null)
+      line.classList.toggle('shown', distanceBetween(guessed, answer) !== null)
+      const walked = routes.map((route) => pointsOf(route, answer.map))
+      const drawn = walked
+        .map((points) => `M${points.map((point) => toBoard(point)).map(({ bx, by }) => spot(bx, by)).join('L')}`)
+        .join('')
+      for (const path of routeLines) {
+        path.setAttribute('d', drawn)
+        path.classList.toggle('shown', routes.length > 0)
+      }
+      const shown = [guessed, answer, ...walked.flat()]
       const home = atlas.zone(zoneId)
-      const shared = [home, home && atlas.hostOf(home)].find(
-        (zone) => zone && atlas.contains(zone, guessed) && atlas.contains(zone, answer),
-      )
+      const candidates = [home, home && atlas.hostOf(home), atlas.regionAt(answer)]
+      const holding = (points: Point[]) =>
+        candidates.find((zone) => zone && points.every((point) => atlas.contains(zone, point)))
+      const shared = holding(shown) ?? holding([guessed, answer])
       setLevel(shared ?? null)
-      glide(() => (shared ? fit() : frameAround([guessed, answer])))
+      glide(() => (shared ? fit() : frameAround(shown)))
     },
   }
 }

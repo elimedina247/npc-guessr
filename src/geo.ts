@@ -73,6 +73,36 @@ export function fromBoard(bx: number, by: number): Point | null {
   }
 }
 
+export function pointsOf(route: number[], map: MapId): Point[] {
+  const points: Point[] = []
+  for (let i = 0; i < route.length; i += 2) points.push({ map, x: route[i], y: route[i + 1] })
+  return points
+}
+
+export function nearestSpot(home: Point, routes: number[][] | undefined, from: Point): Point {
+  let best: Point = { map: home.map, x: home.x, y: home.y }
+  if (!routes || from.map !== home.map) return best
+  let least = Infinity
+  for (const route of routes) {
+    for (let i = 2; i < route.length; i += 2) {
+      const ax = route[i - 2]
+      const ay = route[i - 1]
+      const dx = route[i] - ax
+      const dy = route[i + 1] - ay
+      const span = dx * dx + dy * dy
+      const along = span ? Math.max(0, Math.min(1, ((from.x - ax) * dx + (from.y - ay) * dy) / span)) : 0
+      const x = ax + along * dx
+      const y = ay + along * dy
+      const off = Math.hypot(from.x - x, from.y - y)
+      if (off < least) {
+        least = off
+        best = { map: home.map, x, y }
+      }
+    }
+  }
+  return best
+}
+
 export function distanceBetween(a: Point, b: Point): number | null {
   return a.map === b.map ? Math.hypot(a.x - b.x, a.y - b.y) : null
 }

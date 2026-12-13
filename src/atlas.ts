@@ -1,4 +1,5 @@
 import type { MapId, Point } from './geo'
+import { chart, type Grid } from './regions'
 
 export interface Zone {
   id: number
@@ -25,14 +26,6 @@ interface AtlasFile {
   grids: Record<string, GridFile>
 }
 
-interface Grid {
-  xMax: number
-  yMax: number
-  cols: number
-  rows: number
-  cells: Uint16Array
-}
-
 export type Atlas = Awaited<ReturnType<typeof loadAtlas>>
 
 function unpack(file: GridFile): Grid {
@@ -50,6 +43,21 @@ export async function loadAtlas() {
   const file: AtlasFile = await response.json()
   const byId = new Map(file.zones.map((zone) => [zone.id, zone]))
   const grids = new Map(Object.entries(file.grids).map(([map, grid]) => [Number(map), unpack(grid)]))
+  const topOf = (id: number) => {
+    const zone = byId.get(id)
+    return zone ? zone.host ?? zone.id : 0
+  }
+  const charts = new Map([...grids].map(([map, grid]) => [map, chart(grid, topOf)]))
+  const borders = [...charts].flatMap(([map, { lines }]) => {
+    const grid = grids.get(map)!
+    return lines.map((line) =>
+      line.map(([col, row]): Point => ({
+        map: map as MapId,
+        x: grid.xMax - row * file.cell,
+        y: grid.yMax - col * file.cell,
+      })),
+    )
+  })
 
   const contains = (zone: Zone, point: Point) =>
     zone.map === point.map &&
@@ -64,21 +72,29 @@ export async function loadAtlas() {
     return Math.max(across, down)
   }
 
-  function charted(point: Point) {
+  function cellAt(point: Point) {
     const grid = grids.get(point.map)
-    if (!grid) return undefined
+    if (!grid) return -1
     const col = Math.floor((grid.yMax - point.y) / file.cell)
     const row = Math.floor((grid.xMax - point.x) / file.cell)
-    if (col < 0 || col >= grid.cols || row < 0 || row >= grid.rows) return undefined
-    return byId.get(grid.cells[row * grid.cols + col])
+    if (col < 0 || col >= grid.cols || row < 0 || row >= grid.rows) return -1
+    return row * grid.cols + col
   }
 
-  function zoneAt(point: Point): Zone | null {
-    const known = charted(point)
-    if (known) return known
+  function framing(point: Point): Zone | null {
     const around = file.zones.filter((zone) => !zone.host && contains(zone, point))
     if (around.length === 0) return null
     return around.reduce((best, zone) => (offCentre(zone, point) < offCentre(best, point) ? zone : best))
+  }
+
+  function zoneAt(point: Point): Zone | null {
+    const cell = cellAt(point)
+    return (cell < 0 ? undefined : byId.get(grids.get(point.map)!.cells[cell])) ?? framing(point)
+  }
+
+  function regionAt(point: Point): Zone | null {
+    const cell = cellAt(point)
+    return (cell < 0 ? undefined : byId.get(charts.get(point.map)!.owners[cell])) ?? framing(point)
   }
 
   return {
@@ -86,6 +102,8 @@ export async function loadAtlas() {
     hostOf: (zone: Zone) => (zone.host ? byId.get(zone.host) ?? null : null),
     contains,
     zoneAt,
+    regionAt,
+    borders,
     imageOf: (zone: Zone) => `https://wow.zamimg.com/images/wow/classic/maps/enus/original/${zone.id}.jpg`,
   }
 }

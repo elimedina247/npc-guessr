@@ -28,6 +28,10 @@ const playable = {
 const gridCell = 100
 const gridReach = 6
 const maxClusterRadius = 120
+const waypointMovement = 2
+const linearMovement = 4
+const routeTolerance = 4
+const minRouteReach = 60
 const invisibleExtraFlag = 0x80
 const spiritHealerFlag = 0x20
 const flightMasterFlag = 0x8
@@ -251,6 +255,56 @@ const templates = rowsOf(sql, 'creature_template')
 const spawns = rowsOf(sql, 'creature')
 const eventGuids = new Set(rowsOf(sql, 'game_event_creature').map((row) => row.guid))
 
+function stepsBy(rows, key) {
+  const store = new Map()
+  for (const row of rows) {
+    if (!store.has(row[key])) store.set(row[key], [])
+    store.get(row[key]).push(row)
+  }
+  for (const steps of store.values()) steps.sort((a, b) => a.Point - b.Point)
+  return store
+}
+
+const guidSteps = stepsBy(rowsOf(sql, 'creature_movement'), 'Id')
+const entrySteps = stepsBy(
+  rowsOf(sql, 'creature_movement_template').filter((row) => !row.PathId),
+  'Entry',
+)
+
+function offSegment([px, py], [ax, ay], [bx, by]) {
+  const dx = bx - ax
+  const dy = by - ay
+  const length = dx * dx + dy * dy
+  const along = length ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length)) : 0
+  return Math.hypot(px - ax - along * dx, py - ay - along * dy)
+}
+
+function thinned(line) {
+  if (line.length < 3) return line
+  const first = line[0]
+  const last = line[line.length - 1]
+  let worst = 0
+  let at = 0
+  for (let i = 1; i < line.length - 1; i++) {
+    const off = offSegment(line[i], first, last)
+    if (off > worst) {
+      worst = off
+      at = i
+    }
+  }
+  if (worst <= routeTolerance) return [first, last]
+  return [...thinned(line.slice(0, at + 1)).slice(0, -1), ...thinned(line.slice(at))]
+}
+
+function routeOf(spawn) {
+  if (spawn.MovementType !== waypointMovement && spawn.MovementType !== linearMovement) return null
+  const steps = guidSteps.get(spawn.guid) ?? entrySteps.get(spawn.id)
+  if (!steps || steps.length < 2) return null
+  const line = steps.map((step) => [step.PositionX, step.PositionY])
+  if (spawn.MovementType === waypointMovement) line.push(line[0])
+  return thinned(line)
+}
+
 function reachOf(quest) {
   if (quest.RequiredClasses || quest.RequiredSkill || quest.SpecialFlags & repeatableQuestFlag) return 0.25
   const level = quest.QuestLevel > 0 ? quest.QuestLevel : quest.MinLevel
@@ -362,6 +416,9 @@ for (const template of templates) {
     drop('no zone')
     continue
   }
+  const routes = points
+    .map(routeOf)
+    .filter((route) => route && route.some(([px, py]) => Math.hypot(px - x, py - y) > minRouteReach))
   npcs.push({
     id: template.Entry,
     name: template.Name,
@@ -377,6 +434,7 @@ for (const template of templates) {
     maxLevel: template.MaxLevel,
     rank: template.Rank,
     flags: template.NpcFlags,
+    ...(routes.length ? { routes: routes.map((route) => route.flat().map(Math.round)) } : {}),
   })
 }
 
@@ -408,6 +466,25 @@ console.log('dropped', dropped)
 const mix = {}
 for (const npc of npcs) mix[`${npc.side}${npc.fame}`] = (mix[`${npc.side}${npc.fame}`] ?? 0) + 1
 console.log('side and fame', mix)
+const routed = npcs.filter((npc) => npc.routes)
+const lengthOf = (route) => {
+  let length = 0
+  for (let i = 2; i < route.length; i += 2) length += Math.hypot(route[i] - route[i - 2], route[i + 1] - route[i - 1])
+  return Math.round(length)
+}
+console.log(
+  `routes: ${routed.length} npcs, ${routed.filter((npc) => npc.routes.length > 1).length} with several, ` +
+    `${routed.reduce((sum, npc) => sum + npc.routes.reduce((all, route) => all + route.length / 2, 0), 0)} points`,
+)
+console.log(
+  'longest routes',
+  routed
+    .map((npc) => [npc.name, Math.max(...npc.routes.map(lengthOf))])
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12)
+    .map(([name, length]) => `${name} ${length} yd`)
+    .join(', '),
+)
 console.log('icons not in pool', [...icons].filter((name) => !npcs.some((npc) => npc.name === name)))
 const perZone = {}
 for (const npc of npcs) perZone[zones[npc.zone]] = (perZone[zones[npc.zone]] ?? 0) + 1

@@ -12,7 +12,7 @@ import {
   type Npc,
   type Side,
 } from './daily'
-import { distanceBetween, type Point } from './geo'
+import { distanceBetween, nearestSpot, type Point } from './geo'
 import { MAX_SCORE, scoreFor, tierEmoji, tierOf } from './scoring'
 import { loadDaily, loadInfinite, loadSide, saveDaily, saveInfinite, saveSide, type RoundResult } from './store'
 
@@ -107,8 +107,13 @@ function saveGame(current: Game) {
   saveInfinite(current.side, { ...state, results: current.results, best })
 }
 
-function describeDistance(result: RoundResult) {
-  return result.distance === null ? 'Wrong continent' : `${format(Math.round(result.distance))} yd away`
+function describeDistance(result: RoundResult, npc: Npc) {
+  if (result.distance === null) return 'Wrong continent'
+  return `${format(Math.round(result.distance))} yd ${npc.routes ? 'from its route' : 'away'}`
+}
+
+function reveal(npc: Npc, result: RoundResult) {
+  board.reveal(result.guess, nearestSpot(npc, npc.routes, result.guess), npc.zone, npc.routes)
 }
 
 function stepRow(label: string, tag = '') {
@@ -212,7 +217,7 @@ function showRound(current: Game, index: number) {
   panel.innerHTML = `
     ${roundLabel(current, index)}
     ${card(current.picks[index])}
-    <p class="hint">Where does this NPC stand? Zoom into a zone, drop a pin, then lock it in.</p>
+    <p class="hint">Where does this NPC stand? Click a zone to open its map, drop a pin, then lock it in.</p>
     <button type="button" class="primary" disabled>Lock in guess</button>`
   panel.querySelector('button.primary')!.addEventListener('click', () => lockIn(current, index))
   renderHeader()
@@ -221,7 +226,7 @@ function showRound(current: Game, index: number) {
 function lockIn(current: Game, index: number) {
   if (!pending) return
   const npc = current.picks[index]
-  const distance = distanceBetween(pending, npc)
+  const distance = distanceBetween(pending, nearestSpot(npc, npc.routes, pending))
   current.results.push({ npc: npc.id, guess: pending, distance, score: scoreFor(distance) })
   saveGame(current)
   showOutcome(current, index)
@@ -232,13 +237,13 @@ function showOutcome(current: Game, index: number) {
   const result = current.results[index]
   const last = index === ROUNDS - 1
   board.setLocked(true)
-  board.reveal(result.guess, npc, npc.zone)
+  reveal(npc, result)
   panel.innerHTML = `
     ${roundLabel(current, index)}
     ${card(npc)}
     <div class="outcome ${tierOf(result.score)}">
       <p class="zone">${escapeHtml(pool.zoneName(npc))}</p>
-      <p class="distance">${describeDistance(result)}</p>
+      <p class="distance">${describeDistance(result, npc)}</p>
       <p class="points">+${format(result.score)}</p>
     </div>
     <button type="button" class="primary">${last ? 'See results' : 'Next NPC'}</button>`
@@ -275,7 +280,7 @@ function showSummary(current: Game) {
         <li>
           <button type="button" class="row" data-index="${index}">
             <img src="${portraitUrl(npc)}" alt="" referrerpolicy="no-referrer" />
-            <span class="who"><b>${escapeHtml(npc.name)}</b><small>${escapeHtml(pool.zoneName(npc))} &middot; ${describeDistance(result)}</small></span>
+            <span class="who"><b>${escapeHtml(npc.name)}</b><small>${escapeHtml(pool.zoneName(npc))} &middot; ${describeDistance(result, npc)}</small></span>
             <span class="pts ${tierOf(result.score)}">${format(result.score)}</span>
           </button>
         </li>`
@@ -295,7 +300,7 @@ function showSummary(current: Game) {
     row.addEventListener('click', () => {
       const index = Number(row.dataset.index)
       for (const other of panel.querySelectorAll('.row')) other.classList.toggle('active', other === row)
-      board.reveal(results[index].guess, picks[index], picks[index].zone)
+      reveal(picks[index], results[index])
     })
   }
 

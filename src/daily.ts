@@ -18,6 +18,7 @@ export interface Npc {
   maxLevel: number
   rank: number
   flags: number
+  routes?: number[][]
 }
 
 interface PoolFile {
