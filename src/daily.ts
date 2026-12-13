@@ -7,7 +7,6 @@ export interface Npc {
   id: number
   name: string
   title: string | null
-  faction?: string
   display: number
   map: MapId
   x: number

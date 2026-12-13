@@ -127,7 +127,6 @@ function card(npc: Npc) {
       <div class="who">
         <h2>${escapeHtml(npc.name)}</h2>
         ${npc.title ? `<p class="title">&lt;${escapeHtml(npc.title)}&gt;</p>` : ''}
-        ${npc.faction ? `<p class="faction"><span>Faction</span>${escapeHtml(npc.faction)}</p>` : ''}
       </div>
     </div>`
 }

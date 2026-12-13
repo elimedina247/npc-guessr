@@ -30,13 +30,10 @@ npm run dev
 
 - [cmangos/classic-db](https://github.com/cmangos/classic-db) (GPL-3.0): NPC names, titles, model ids and spawn positions.
 - [shagu/pfQuest](https://github.com/shagu/pfQuest) (MIT): which zone each NPC is in and which side it is friendly to.
-- [wago.tools](https://wago.tools) exports of the Classic Era client's `Faction` and `FactionTemplate` tables: faction names.
 
 An NPC is in the pool when it has one fixed spot on a continent (all spawns within 120 yd), a unique name, and is either interactable or elite/rare.
 
 NPCs that walk a route (cmangos `creature_movement` waypoints reaching more than 60 yd from the spawn, 248 of them) carry it as `routes`. A guess is measured to the nearest spot on the route, and the route is drawn once the guess is locked in.
-
-The card shows the NPC's faction as a clue (2,711 of the 3,303 have one). A faction the player can earn reputation with is shown by its in-game name (Darkspear Trolls, Argent Dawn). Other groups are shown only when they are in the `groupNames` list in `scripts/build-data.mjs`, which also tidies the client's internal names ("Troll, Frostmane" becomes "Frostmane Trolls"). Catch-all factions such as Friendly, Monster or Beast are left out.
 
 Fame is a score from the quest tables: each distinct quest an NPC gives, ends or is the target of counts, low-level quests count more, and class, profession and repeatable quests count little. Faction leaders, world bosses, flight masters and innkeepers get a bonus. A score of 6 or more is famous, 1 or more is lesser known, the rest are obscure. The `icons` list in `scripts/build-data.mjs` forces a few names the score misses (Hogger, Mankrik) into the famous tier.
 
