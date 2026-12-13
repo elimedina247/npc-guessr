@@ -1,0 +1,422 @@
+[
+  {
+    "id": 1,
+    "name": "Dun Morogh",
+    "map": 0,
+    "xMin": -7160.42,
+    "xMax": -3877.08,
+    "yMin": -3122.92,
+    "yMax": 1802.08
+  },
+  {
+    "id": 3,
+    "name": "Badlands",
+    "map": 0,
+    "xMin": -7547.92,
+    "xMax": -5889.58,
+    "yMin": -4566.67,
+    "yMax": -2079.17
+  },
+  {
+    "id": 4,
+    "name": "Blasted Lands",
+    "map": 0,
+    "xMin": -12800,
+    "xMax": -10566.67,
+    "yMin": -4591.67,
+    "yMax": -1241.67
+  },
+  {
+    "id": 8,
+    "name": "Swamp of Sorrows",
+    "map": 0,
+    "xMin": -11150,
+    "xMax": -9620.83,
+    "yMin": -4516.67,
+    "yMax": -2222.92
+  },
+  {
+    "id": 10,
+    "name": "Duskwood",
+    "map": 0,
+    "xMin": -11516.67,
+    "xMax": -9716.67,
+    "yMin": -1866.67,
+    "yMax": 833.33
+  },
+  {
+    "id": 11,
+    "name": "Wetlands",
+    "map": 0,
+    "xMin": -4904.17,
+    "xMax": -2147.92,
+    "yMin": -4525,
+    "yMax": -389.58
+  },
+  {
+    "id": 12,
+    "name": "Elwynn Forest",
+    "map": 0,
+    "xMin": -10254.17,
+    "xMax": -7939.58,
+    "yMin": -1935.42,
+    "yMax": 1535.42
+  },
+  {
+    "id": 14,
+    "name": "Durotar",
+    "map": 1,
+    "xMin": -1716.67,
+    "xMax": 1808.33,
+    "yMin": -7250,
+    "yMax": -1962.5
+  },
+  {
+    "id": 15,
+    "name": "Dustwallow Marsh",
+    "map": 1,
+    "xMin": -5533.33,
+    "xMax": -2033.33,
+    "yMin": -6225,
+    "yMax": -975
+  },
+  {
+    "id": 16,
+    "name": "Azshara",
+    "map": 1,
+    "xMin": 1960.42,
+    "xMax": 5341.67,
+    "yMin": -8347.92,
+    "yMax": -3277.08
+  },
+  {
+    "id": 17,
+    "name": "The Barrens",
+    "map": 1,
+    "xMin": -5143.75,
+    "xMax": 1612.5,
+    "yMin": -7510.42,
+    "yMax": 2622.92
+  },
+  {
+    "id": 28,
+    "name": "Western Plaguelands",
+    "map": 0,
+    "xMin": 500,
+    "xMax": 3366.67,
+    "yMin": -3883.33,
+    "yMax": 416.67
+  },
+  {
+    "id": 33,
+    "name": "Stranglethorn Vale",
+    "map": 0,
+    "xMin": -15422.92,
+    "xMax": -11168.75,
+    "yMin": -4160.42,
+    "yMax": 2220.83
+  },
+  {
+    "id": 36,
+    "name": "Alterac Mountains",
+    "map": 0,
+    "xMin": -366.67,
+    "xMax": 1500,
+    "yMin": -2016.67,
+    "yMax": 783.33
+  },
+  {
+    "id": 38,
+    "name": "Loch Modan",
+    "map": 0,
+    "xMin": -6327.08,
+    "xMax": -4487.5,
+    "yMin": -4752.08,
+    "yMax": -1993.75
+  },
+  {
+    "id": 40,
+    "name": "Westfall",
+    "map": 0,
+    "xMin": -11733.33,
+    "xMax": -9400,
+    "yMin": -483.33,
+    "yMax": 3016.67
+  },
+  {
+    "id": 41,
+    "name": "Deadwind Pass",
+    "map": 0,
+    "xMin": -11533.33,
+    "xMax": -9866.67,
+    "yMin": -3333.33,
+    "yMax": -833.33
+  },
+  {
+    "id": 44,
+    "name": "Redridge Mountains",
+    "map": 0,
+    "xMin": -10022.92,
+    "xMax": -8575,
+    "yMin": -3741.67,
+    "yMax": -1570.83
+  },
+  {
+    "id": 45,
+    "name": "Arathi Highlands",
+    "map": 0,
+    "xMin": -2533.33,
+    "xMax": -133.33,
+    "yMin": -4466.67,
+    "yMax": -866.67
+  },
+  {
+    "id": 46,
+    "name": "Burning Steppes",
+    "map": 0,
+    "xMin": -8983.33,
+    "xMax": -7031.25,
+    "yMin": -3195.83,
+    "yMax": -266.67
+  },
+  {
+    "id": 47,
+    "name": "The Hinterlands",
+    "map": 0,
+    "xMin": -1100,
+    "xMax": 1466.67,
+    "yMin": -5425,
+    "yMax": -1575
+  },
+  {
+    "id": 51,
+    "name": "Searing Gorge",
+    "map": 0,
+    "xMin": -7587.5,
+    "xMax": -6100,
+    "yMin": -2554.17,
+    "yMax": -322.92
+  },
+  {
+    "id": 85,
+    "name": "Tirisfal Glades",
+    "map": 0,
+    "xMin": 825,
+    "xMax": 3837.5,
+    "yMin": -1485.42,
+    "yMax": 3033.33
+  },
+  {
+    "id": 130,
+    "name": "Silverpine Forest",
+    "map": 0,
+    "xMin": -1133.33,
+    "xMax": 1666.67,
+    "yMin": -750,
+    "yMax": 3450
+  },
+  {
+    "id": 139,
+    "name": "Eastern Plaguelands",
+    "map": 0,
+    "xMin": 1218.75,
+    "xMax": 3800,
+    "yMin": -6056.25,
+    "yMax": -2185.42
+  },
+  {
+    "id": 141,
+    "name": "Teldrassil",
+    "map": 1,
+    "xMin": 8437.5,
+    "xMax": 11831.25,
+    "yMin": -1277.08,
+    "yMax": 3814.58
+  },
+  {
+    "id": 148,
+    "name": "Darkshore",
+    "map": 1,
+    "xMin": 3966.67,
+    "xMax": 8333.33,
+    "yMin": -3608.33,
+    "yMax": 2941.67
+  },
+  {
+    "id": 215,
+    "name": "Mulgore",
+    "map": 1,
+    "xMin": -3697.92,
+    "xMax": -272.92,
+    "yMin": -3089.58,
+    "yMax": 2047.92
+  },
+  {
+    "id": 267,
+    "name": "Hillsbrad Foothills",
+    "map": 0,
+    "xMin": -1733.33,
+    "xMax": 400,
+    "yMin": -2133.33,
+    "yMax": 1066.67
+  },
+  {
+    "id": 331,
+    "name": "Ashenvale",
+    "map": 1,
+    "xMin": 829.17,
+    "xMax": 4672.92,
+    "yMin": -4066.67,
+    "yMax": 1700
+  },
+  {
+    "id": 357,
+    "name": "Feralas",
+    "map": 1,
+    "xMin": -7000,
+    "xMax": -2366.67,
+    "yMin": -1508.33,
+    "yMax": 5441.67
+  },
+  {
+    "id": 361,
+    "name": "Felwood",
+    "map": 1,
+    "xMin": 3300,
+    "xMax": 7133.33,
+    "yMin": -4108.33,
+    "yMax": 1641.67
+  },
+  {
+    "id": 400,
+    "name": "Thousand Needles",
+    "map": 1,
+    "xMin": -6900,
+    "xMax": -3966.67,
+    "yMin": -4833.33,
+    "yMax": -433.33
+  },
+  {
+    "id": 405,
+    "name": "Desolace",
+    "map": 1,
+    "xMin": -2545.83,
+    "xMax": 452.08,
+    "yMin": -262.5,
+    "yMax": 4233.33
+  },
+  {
+    "id": 406,
+    "name": "Stonetalon Mountains",
+    "map": 1,
+    "xMin": -339.58,
+    "xMax": 2916.67,
+    "yMin": -1637.5,
+    "yMax": 3245.83
+  },
+  {
+    "id": 440,
+    "name": "Tanaris",
+    "map": 1,
+    "xMin": -10475,
+    "xMax": -5875,
+    "yMin": -7118.75,
+    "yMax": -218.75
+  },
+  {
+    "id": 490,
+    "name": "Un'Goro Crater",
+    "map": 1,
+    "xMin": -8433.33,
+    "xMax": -5966.67,
+    "yMin": -3166.67,
+    "yMax": 533.33
+  },
+  {
+    "id": 493,
+    "name": "Moonglade",
+    "map": 1,
+    "xMin": 6952.08,
+    "xMax": 8491.67,
+    "yMin": -3689.58,
+    "yMax": -1381.25
+  },
+  {
+    "id": 618,
+    "name": "Winterspring",
+    "map": 1,
+    "xMin": 3800,
+    "xMax": 8533.33,
+    "yMin": -7416.67,
+    "yMax": -316.67
+  },
+  {
+    "id": 1377,
+    "name": "Silithus",
+    "map": 1,
+    "xMin": -8281.25,
+    "xMax": -5958.33,
+    "yMin": -945.83,
+    "yMax": 2537.5
+  },
+  {
+    "id": 1497,
+    "name": "Undercity",
+    "map": 0,
+    "xMin": 1237.84,
+    "xMax": 1877.95,
+    "yMin": -86.18,
+    "yMax": 873.19,
+    "host": 85
+  },
+  {
+    "id": 1519,
+    "name": "Stormwind City",
+    "map": 0,
+    "xMin": -9175.21,
+    "xMax": -8278.85,
+    "yMin": 36.7,
+    "yMax": 1380.97,
+    "host": 12
+  },
+  {
+    "id": 1537,
+    "name": "Ironforge",
+    "map": 0,
+    "xMin": -5096.85,
+    "xMax": -4569.24,
+    "yMin": -1504.22,
+    "yMax": -713.59,
+    "host": 1
+  },
+  {
+    "id": 1637,
+    "name": "Orgrimmar",
+    "map": 1,
+    "xMin": 1338.46,
+    "xMax": 2273.88,
+    "yMin": -5083.21,
+    "yMax": -3680.6,
+    "host": 14
+  },
+  {
+    "id": 1638,
+    "name": "Thunder Bluff",
+    "map": 1,
+    "xMin": -1545.83,
+    "xMax": -850,
+    "yMin": -527.08,
+    "yMax": 516.67,
+    "host": 215
+  },
+  {
+    "id": 1657,
+    "name": "Darnassus",
+    "map": 1,
+    "xMin": 9532.59,
+    "xMax": 10238.32,
+    "yMin": 1880.03,
+    "yMax": 2938.36,
+    "host": 141
+  }
+]
