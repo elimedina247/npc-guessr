@@ -28,11 +28,12 @@ interface PoolFile {
 
 export const MIX: Fame[] = [0, 0, 1, 1, 2]
 export const ROUNDS = MIX.length
-export const fameNames = ['Famous', 'Lesser known', 'Obscure']
 export const sideNames: Record<Side, string> = { H: 'Horde', A: 'Alliance' }
 
 const LAUNCH = new Date(2026, 11, 12)
 const SHUFFLE_SEED = 20261212
+const ORDER_SEED = 7919
+const SEED_SPAN = 4294967296
 const DAY_MS = 86_400_000
 const sideSeeds: Record<Side, number> = { H: 0, A: 10 }
 
@@ -43,7 +44,7 @@ function mulberry32(seed: number) {
     let mixed = state
     mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1)
     mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / SEED_SPAN
   }
 }
 
@@ -93,15 +94,16 @@ export async function loadPool() {
     zoneName: (npc: Npc) => file.zones[npc.zone],
     dailyPicks(day: number, side: Side) {
       const used = [0, 0, 0]
-      return MIX.map((fame) => {
+      const picks = MIX.map((fame) => {
         const list = tiers[side][fame]
         const index = (day - 1) * perDay[fame] + used[fame]++
         return list[((index % list.length) + list.length) % list.length]
       })
+      return shuffled(picks, ORDER_SEED + sideSeeds[side] + day * 100)
     },
     randomPicks(side: Side, seen: Set<number>) {
       const taken = new Set<number>()
-      return MIX.map((fame) => {
+      const picks = MIX.map((fame) => {
         const list = tiers[side][fame]
         let fresh = list.filter((npc) => !seen.has(npc.id) && !taken.has(npc.id))
         if (fresh.length === 0) {
@@ -112,6 +114,7 @@ export async function loadPool() {
         taken.add(pick.id)
         return pick
       })
+      return shuffled(picks, Math.floor(Math.random() * SEED_SPAN))
     },
   }
 }

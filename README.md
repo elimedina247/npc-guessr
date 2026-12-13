@@ -9,7 +9,7 @@ The start screen asks for a side, Horde or Alliance. You only get NPCs friendly 
 - **Daily five**: the same five NPCs for everyone on the same side, changing at local midnight.
 - **Infinite mode**: sets of five random NPCs, as many as you like. An NPC does not come back until the others in its tier have been used.
 
-Every five is two famous NPCs, two lesser known and one obscure (`MIX` in `src/daily.ts`). Progress, the chosen side and the best infinite set are kept in the browser's local storage.
+Every five is two famous NPCs, two lesser known and one obscure (`MIX` in `src/daily.ts`), played in a shuffled order and without saying which is which. The daily order is the same for everyone on a side. Progress, the chosen side and the best infinite set are kept in the browser's local storage.
 
 ## Run
 

@@ -4,7 +4,6 @@ import { createBoard } from './board'
 import {
   ROUNDS,
   dayNumber,
-  fameNames,
   loadPool,
   msUntilTomorrow,
   portraitUrl,
@@ -116,8 +115,8 @@ function reveal(npc: Npc, result: RoundResult) {
   board.reveal(result.guess, nearestSpot(npc, npc.routes, result.guess), npc.zone, npc.routes)
 }
 
-function stepRow(label: string, tag = '') {
-  return `<p class="step"><span>${label}</span>${tag}<button type="button" class="menu">Menu</button></p>`
+function stepRow(label: string) {
+  return `<p class="step"><span>${label}</span><button type="button" class="menu">Menu</button></p>`
 }
 
 function card(npc: Npc) {
@@ -131,9 +130,8 @@ function card(npc: Npc) {
     </div>`
 }
 
-function roundLabel(current: Game, index: number) {
-  const npc = current.picks[index]
-  return stepRow(`NPC ${index + 1} of ${ROUNDS}`, `<span class="fame fame-${npc.fame}">${fameNames[npc.fame]}</span>`)
+function roundLabel(index: number) {
+  return stepRow(`NPC ${index + 1} of ${ROUNDS}`)
 }
 
 function renderHeader() {
@@ -192,7 +190,7 @@ function showMenu() {
         )
         .join('')}
     </div>
-    <p class="hint">You get NPCs friendly to your side, and neutral ones always. Each five has two famous NPCs, two lesser known and one obscure.</p>
+    <p class="hint">You get NPCs friendly to your side, and neutral ones always. Each five has two famous NPCs, two lesser known and one obscure, in a mixed order.</p>
     <button type="button" class="primary mode" data-mode="daily"><span>Daily five</span><small>${dailyNote}</small></button>
     <button type="button" class="secondary mode" data-mode="infinite"><span>Infinite mode</span><small>${infiniteNote}</small></button>`
 
@@ -215,7 +213,7 @@ function showRound(current: Game, index: number) {
   board.clear()
   board.setLocked(false)
   panel.innerHTML = `
-    ${roundLabel(current, index)}
+    ${roundLabel(index)}
     ${card(current.picks[index])}
     <p class="hint">Where does this NPC stand? Open a continent, then a zone, drop a pin and lock it in.</p>
     <button type="button" class="primary" disabled>Lock in guess</button>`
@@ -239,7 +237,7 @@ function showOutcome(current: Game, index: number) {
   board.setLocked(true)
   reveal(npc, result)
   panel.innerHTML = `
-    ${roundLabel(current, index)}
+    ${roundLabel(index)}
     ${card(npc)}
     <div class="outcome ${tierOf(result.score)}">
       <p class="zone">${escapeHtml(pool.zoneName(npc))}</p>
