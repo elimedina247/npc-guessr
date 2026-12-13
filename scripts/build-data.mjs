@@ -30,6 +30,40 @@ const gridReach = 6
 const maxClusterRadius = 120
 const invisibleExtraFlag = 0x80
 const spiritHealerFlag = 0x20
+const flightMasterFlag = 0x8
+const innkeeperFlag = 0x80
+const worldBossRank = 3
+const repeatableQuestFlag = 1
+const famousFrom = 6
+const knownFrom = 1
+const capitals = new Set([1519, 1537, 1637, 1638, 1657, 1497])
+const icons = new Set([
+  'Hogger',
+  'Mankrik',
+  'Hemet Nesingwary',
+  'Nat Pagle',
+  'Rexxar',
+  'Marin Noggenfogger',
+  'Linken',
+  'Kaltunk',
+  'Chief Hawkwind',
+  'Innkeeper Farley',
+  'Anduin Wrynn',
+  'Lady Katrana Prestor',
+  'Farmer Saldean',
+  'Remy "Two Times"',
+  "Mor'Ladim",
+  'King Bangalash',
+  'Eitrigg',
+  'Highlord Demitrian',
+  'Innkeeper Allison',
+  'Innkeeper Gryshka',
+  'Innkeeper Boorand Plainswind',
+  'Gryth Thurden',
+  'Vesprystus',
+  'Tal',
+  'Michael Garrett',
+])
 const skippedCreatureTypes = new Set([8, 10, 11, 12])
 const skippedNames = /trigger|bunny|dummy|unused|\bdnd\b|\btest\b|credit|spawner|visual|invisible|stalker|placeholder|[[\]()<>_]/i
 
@@ -123,12 +157,14 @@ function rowsOf(sql, table) {
 
 function readPfQuestUnits(unitsLua) {
   const zoneOf = new Map()
+  const sideOf = new Map()
   const sightings = []
   let id = 0
   let counts = new Map()
   const flush = () => {
     if (!id || counts.size === 0) return
-    zoneOf.set(id, [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0])
+    const city = [...counts.keys()].find((zone) => capitals.has(zone))
+    zoneOf.set(id, city ?? [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0])
   }
   for (const line of unitsLua.split(/\r?\n/)) {
     const unit = /^  \[(\d+)\] = \{/.exec(line)
@@ -143,10 +179,13 @@ function readPfQuestUnits(unitsLua) {
       const zone = Number(coord[3])
       counts.set(zone, (counts.get(zone) ?? 0) + 1)
       sightings.push({ zone, across: Number(coord[1]), down: Number(coord[2]) })
+      continue
     }
+    const faction = /^\s+\["fac"\] = "([AH]+)"/.exec(line)
+    if (faction && id) sideOf.set(id, faction[1] === 'A' || faction[1] === 'H' ? faction[1] : 'N')
   }
   flush()
-  return { zoneOf, sightings }
+  return { zoneOf, sideOf, sightings }
 }
 
 function gridFor(map, labelled) {
@@ -203,7 +242,7 @@ function readZoneNames(zonesLua) {
 }
 
 const sql = gunzipSync(readFileSync(await ensure(sources.cmangos))).toString('utf8')
-const { zoneOf, sightings } = readPfQuestUnits(readFileSync(await ensure(sources.units), 'utf8'))
+const { zoneOf, sideOf, sightings } = readPfQuestUnits(readFileSync(await ensure(sources.units), 'utf8'))
 const mapBounds = JSON.parse(readFileSync(join(root, 'scripts/map-bounds.json'), 'utf8'))
 const boundsOf = new Map(mapBounds.map((zone) => [zone.id, zone]))
 const zoneNames = readZoneNames(readFileSync(await ensure(sources.zones), 'utf8'))
@@ -211,6 +250,49 @@ const zoneNames = readZoneNames(readFileSync(await ensure(sources.zones), 'utf8'
 const templates = rowsOf(sql, 'creature_template')
 const spawns = rowsOf(sql, 'creature')
 const eventGuids = new Set(rowsOf(sql, 'game_event_creature').map((row) => row.guid))
+
+function reachOf(quest) {
+  if (quest.RequiredClasses || quest.RequiredSkill || quest.SpecialFlags & repeatableQuestFlag) return 0.25
+  const level = quest.QuestLevel > 0 ? quest.QuestLevel : quest.MinLevel
+  return level <= 15 ? 2 : level <= 30 ? 1.5 : 1
+}
+
+const quests = rowsOf(sql, 'quest_template')
+const questOf = new Map(quests.map((quest) => [quest.entry, quest]))
+const questsOf = new Map()
+const note = (store, id, quest) => {
+  if (!store.has(id)) store.set(id, new Map())
+  const reach = store.get(id)
+  reach.set(quest.Title, Math.max(reach.get(quest.Title) ?? 0, reachOf(quest)))
+}
+for (const table of ['creature_questrelation', 'creature_involvedrelation']) {
+  for (const row of rowsOf(sql, table)) {
+    const quest = questOf.get(row.quest)
+    if (quest) note(questsOf, row.id, quest)
+  }
+}
+const huntsOf = new Map()
+for (const quest of quests) {
+  for (const slot of [1, 2, 3, 4]) {
+    const target = quest[`ReqCreatureOrGOId${slot}`]
+    if (target > 0) note(huntsOf, target, quest)
+  }
+}
+const sumOf = (reach) => (reach ? [...reach.values()].reduce((sum, value) => sum + value, 0) : 0)
+
+function renownOf(template) {
+  let renown = sumOf(questsOf.get(template.Entry)) + 2 * sumOf(huntsOf.get(template.Entry))
+  if (template.RacialLeader) renown += 20
+  if (template.Rank === worldBossRank) renown += 10
+  if (template.NpcFlags & flightMasterFlag) renown += 2
+  if (template.NpcFlags & innkeeperFlag) renown += 2
+  return icons.has(template.Name) ? Math.max(renown, famousFrom) : renown
+}
+
+function fameOf(template) {
+  const renown = renownOf(template)
+  return renown >= famousFrom ? 0 : renown >= knownFrom ? 1 : 2
+}
 
 const nameCount = new Map()
 for (const template of templates) nameCount.set(template.Name, (nameCount.get(template.Name) ?? 0) + 1)
@@ -289,6 +371,8 @@ for (const template of templates) {
     x: Math.round(x),
     y: Math.round(y),
     zone,
+    side: sideOf.get(template.Entry) ?? 'N',
+    fame: fameOf(template),
     minLevel: template.MinLevel,
     maxLevel: template.MaxLevel,
     rank: template.Rank,
@@ -321,6 +405,10 @@ console.log(`labelled points ${labelled.length}, grid runs ${grids[0].runs.lengt
 
 console.log(`templates ${templates.length}, spawns ${spawns.length}, kept ${npcs.length}`)
 console.log('dropped', dropped)
+const mix = {}
+for (const npc of npcs) mix[`${npc.side}${npc.fame}`] = (mix[`${npc.side}${npc.fame}`] ?? 0) + 1
+console.log('side and fame', mix)
+console.log('icons not in pool', [...icons].filter((name) => !npcs.some((npc) => npc.name === name)))
 const perZone = {}
 for (const npc of npcs) perZone[zones[npc.zone]] = (perZone[zones[npc.zone]] ?? 0) + 1
 console.log('per zone', Object.entries(perZone).sort((a, b) => b[1] - a[1]).map(([name, count]) => `${name} ${count}`).join(', '))

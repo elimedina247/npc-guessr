@@ -1,28 +1,41 @@
 import './style.css'
 import { loadAtlas } from './atlas'
 import { createBoard } from './board'
-import { ROUNDS, dayNumber, loadPool, msUntilTomorrow, portraitUrl, type Npc } from './daily'
+import {
+  ROUNDS,
+  dayNumber,
+  fameNames,
+  loadPool,
+  msUntilTomorrow,
+  portraitUrl,
+  sideNames,
+  type Npc,
+  type Side,
+} from './daily'
 import { distanceBetween, type Point } from './geo'
 import { MAX_SCORE, scoreFor, tierEmoji, tierOf } from './scoring'
-import { loadResults, saveResults, type RoundResult } from './store'
+import { loadDaily, loadInfinite, loadSide, saveDaily, saveInfinite, saveSide, type RoundResult } from './store'
+
+interface Game {
+  mode: 'daily' | 'infinite'
+  side: Side
+  day: number
+  picks: Npc[]
+  results: RoundResult[]
+}
 
 const [pool, atlas] = await Promise.all([loadPool(), loadAtlas()])
 const requestedDay = Number(new URLSearchParams(location.search).get('day'))
 const dayOverridden = Number.isInteger(requestedDay) && requestedDay > 0
-const day = dayOverridden ? requestedDay : dayNumber()
-const picks = pool.picksFor(day)
-
-const results: RoundResult[] = []
-for (const saved of loadResults(day).slice(0, ROUNDS)) {
-  if (saved.npc !== picks[results.length].id) break
-  results.push(saved)
-}
+const today = () => (dayOverridden ? requestedDay : dayNumber())
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = `
   <header class="top">
-    <h1>NPC Guessr</h1>
-    <span class="day">Day ${day}</span>
+    <div class="brand">
+      <h1><button type="button" class="home">NPC Guessr</button></h1>
+      <span class="day"></span>
+    </div>
     <div class="pips"></div>
     <span class="total"></span>
   </header>
@@ -34,7 +47,10 @@ app.innerHTML = `
 const panel = app.querySelector<HTMLElement>('.panel')!
 const pips = app.querySelector<HTMLElement>('.pips')!
 const total = app.querySelector<HTMLElement>('.total')!
+const dayLabel = app.querySelector<HTMLElement>('.day')!
 
+let side = loadSide()
+let game: Game | null = null
 let pending: Point | null = null
 
 const board = createBoard(app.querySelector<HTMLElement>('.board')!, atlas, (point) => {
@@ -45,10 +61,58 @@ const board = createBoard(app.querySelector<HTMLElement>('.board')!, atlas, (poi
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`)
 const format = (value: number) => value.toLocaleString('en-US')
-const totalScore = () => results.reduce((sum, result) => sum + result.score, 0)
+const totalOf = (results: RoundResult[]) => results.reduce((sum, result) => sum + result.score, 0)
+const maxTotal = format(MAX_SCORE * ROUNDS)
+
+function matching(saved: RoundResult[], picks: Npc[]) {
+  const kept: RoundResult[] = []
+  for (const result of saved.slice(0, ROUNDS)) {
+    if (result.npc !== picks[kept.length].id) break
+    kept.push(result)
+  }
+  return kept
+}
+
+function dailyGame(forSide: Side): Game {
+  const day = today()
+  const picks = pool.dailyPicks(day, forSide)
+  return { mode: 'daily', side: forSide, day, picks, results: matching(loadDaily(day, forSide), picks) }
+}
+
+function unfinishedSet(forSide: Side): Game | null {
+  const state = loadInfinite(forSide)
+  const picks = state.picks.map((id) => pool.byId(id)).filter((npc): npc is Npc => npc !== undefined)
+  if (picks.length !== ROUNDS) return null
+  const results = matching(state.results, picks)
+  return results.length < ROUNDS ? { mode: 'infinite', side: forSide, day: 0, picks, results } : null
+}
+
+function newSet(forSide: Side): Game {
+  const state = loadInfinite(forSide)
+  const seen = new Set(state.seen)
+  const picks = pool.randomPicks(forSide, seen)
+  for (const npc of picks) seen.add(npc.id)
+  saveInfinite(forSide, { picks: picks.map((npc) => npc.id), results: [], seen: [...seen], best: state.best })
+  return { mode: 'infinite', side: forSide, day: 0, picks, results: [] }
+}
+
+function saveGame(current: Game) {
+  if (current.mode === 'daily') {
+    saveDaily(current.day, current.side, current.results)
+    return
+  }
+  const state = loadInfinite(current.side)
+  const finished = current.results.length >= ROUNDS
+  const best = finished ? Math.max(state.best, totalOf(current.results)) : state.best
+  saveInfinite(current.side, { ...state, results: current.results, best })
+}
 
 function describeDistance(result: RoundResult) {
   return result.distance === null ? 'Wrong continent' : `${format(Math.round(result.distance))} yd away`
+}
+
+function stepRow(label: string, tag = '') {
+  return `<p class="step"><span>${label}</span>${tag}<button type="button" class="menu">Menu</button></p>`
 }
 
 function card(npc: Npc) {
@@ -62,7 +126,20 @@ function card(npc: Npc) {
     </div>`
 }
 
+function roundLabel(current: Game, index: number) {
+  const npc = current.picks[index]
+  return stepRow(`NPC ${index + 1} of ${ROUNDS}`, `<span class="fame fame-${npc.fame}">${fameNames[npc.fame]}</span>`)
+}
+
 function renderHeader() {
+  if (!game) {
+    dayLabel.textContent = `Day ${today()}`
+    pips.innerHTML = ''
+    total.textContent = ''
+    return
+  }
+  const { picks, results } = game
+  dayLabel.textContent = `${game.mode === 'daily' ? `Day ${game.day}` : 'Infinite'} · ${sideNames[game.side]}`
   pips.innerHTML = picks
     .map((_, index) => {
       const result = results[index]
@@ -70,39 +147,94 @@ function renderHeader() {
       return `<span class="pip ${state}"></span>`
     })
     .join('')
-  total.textContent = `${format(totalScore())} pts`
+  total.textContent = `${format(totalOf(results))} pts`
 }
 
-function showRound(index: number) {
+function play(next: Game) {
+  game = next
+  if (next.results.length >= ROUNDS) showSummary(next)
+  else showRound(next, next.results.length)
+}
+
+function showMenu() {
+  game = null
+  pending = null
+  board.clear()
+  board.setLocked(true)
+  const daily = dailyGame(side)
+  const unfinished = unfinishedSet(side)
+  const best = loadInfinite(side).best
+  const played = daily.results.length
+  const dailyNote =
+    played >= ROUNDS
+      ? `Day ${daily.day} · ${format(totalOf(daily.results))} pts`
+      : played > 0
+        ? `Day ${daily.day} · ${played} of ${ROUNDS} played`
+        : `Day ${daily.day} · the same five for everyone on your side`
+  const infiniteNote = unfinished
+    ? `Set in progress · ${unfinished.results.length} of ${ROUNDS} played`
+    : best > 0
+      ? `Best set ${format(best)} pts`
+      : 'Five random NPCs, as many sets as you like'
+  const options: Side[] = ['H', 'A']
+  panel.innerHTML = `
+    <p class="step"><span>Choose your side</span></p>
+    <div class="sides" role="group" aria-label="Side">
+      ${options
+        .map(
+          (option) =>
+            `<button type="button" class="side side-${option}" data-side="${option}" aria-pressed="${option === side}">${sideNames[option]}</button>`,
+        )
+        .join('')}
+    </div>
+    <p class="hint">You get NPCs friendly to your side, and neutral ones always. Each five has two famous NPCs, two lesser known and one obscure.</p>
+    <button type="button" class="primary mode" data-mode="daily"><span>Daily five</span><small>${dailyNote}</small></button>
+    <button type="button" class="secondary mode" data-mode="infinite"><span>Infinite mode</span><small>${infiniteNote}</small></button>`
+
+  for (const button of panel.querySelectorAll<HTMLButtonElement>('.side')) {
+    button.addEventListener('click', () => {
+      side = button.dataset.side === 'A' ? 'A' : 'H'
+      saveSide(side)
+      showMenu()
+    })
+  }
+  panel.querySelector('[data-mode="daily"]')!.addEventListener('click', () => play(dailyGame(side)))
+  panel
+    .querySelector('[data-mode="infinite"]')!
+    .addEventListener('click', () => play(unfinishedSet(side) ?? newSet(side)))
+  renderHeader()
+}
+
+function showRound(current: Game, index: number) {
   pending = null
   board.clear()
   board.setLocked(false)
   panel.innerHTML = `
-    <p class="step">NPC ${index + 1} of ${ROUNDS}</p>
-    ${card(picks[index])}
+    ${roundLabel(current, index)}
+    ${card(current.picks[index])}
     <p class="hint">Where does this NPC stand? Zoom into a zone, drop a pin, then lock it in.</p>
     <button type="button" class="primary" disabled>Lock in guess</button>`
-  panel.querySelector('button.primary')!.addEventListener('click', () => lockIn(index))
+  panel.querySelector('button.primary')!.addEventListener('click', () => lockIn(current, index))
   renderHeader()
 }
 
-function lockIn(index: number) {
+function lockIn(current: Game, index: number) {
   if (!pending) return
-  const npc = picks[index]
+  const npc = current.picks[index]
   const distance = distanceBetween(pending, npc)
-  results.push({ npc: npc.id, guess: pending, distance, score: scoreFor(distance) })
-  saveResults(day, results)
-  showOutcome(index)
+  current.results.push({ npc: npc.id, guess: pending, distance, score: scoreFor(distance) })
+  saveGame(current)
+  showOutcome(current, index)
 }
 
-function showOutcome(index: number) {
-  const npc = picks[index]
-  const result = results[index]
+function showOutcome(current: Game, index: number) {
+  const npc = current.picks[index]
+  const result = current.results[index]
   const last = index === ROUNDS - 1
   board.setLocked(true)
   board.reveal(result.guess, npc, npc.zone)
   panel.innerHTML = `
-    <p class="step">NPC ${index + 1} of ${ROUNDS}</p>
+    ${roundLabel(current, index)}
     ${card(npc)}
     <div class="outcome ${tierOf(result.score)}">
       <p class="zone">${escapeHtml(pool.zoneName(npc))}</p>
@@ -112,13 +244,13 @@ function showOutcome(index: number) {
     <button type="button" class="primary">${last ? 'See results' : 'Next NPC'}</button>`
   panel
     .querySelector('button.primary')!
-    .addEventListener('click', () => (last ? showSummary() : showRound(index + 1)))
+    .addEventListener('click', () => (last ? showSummary(current) : showRound(current, index + 1)))
   renderHeader()
 }
 
-function shareText() {
-  const squares = results.map((result) => tierEmoji[tierOf(result.score)]).join('')
-  return `NPC Guessr day ${day}\n${format(totalScore())} / ${format(MAX_SCORE * ROUNDS)}\n${squares}`
+function shareText(current: Game) {
+  const squares = current.results.map((result) => tierEmoji[tierOf(result.score)]).join('')
+  return `NPC Guessr day ${current.day} · ${sideNames[current.side]}\n${format(totalOf(current.results))} / ${maxTotal}\n${squares}`
 }
 
 function countdown() {
@@ -127,12 +259,14 @@ function countdown() {
   return `${part(Math.floor(seconds / 3600))}:${part(Math.floor((seconds % 3600) / 60))}:${part(seconds % 60)}`
 }
 
-function showSummary() {
+function showSummary(current: Game) {
+  const daily = current.mode === 'daily'
+  const { picks, results } = current
   board.setLocked(true)
   board.clear()
   panel.innerHTML = `
-    <p class="step">Day ${day} results</p>
-    <p class="final"><strong>${format(totalScore())}</strong> / ${format(MAX_SCORE * ROUNDS)}</p>
+    ${stepRow(daily ? `Day ${current.day} results` : 'Infinite set results')}
+    <p class="final"><strong>${format(totalOf(results))}</strong> / ${maxTotal}</p>
     <ol class="recap">
       ${picks
         .map((npc, index) => {
@@ -148,8 +282,14 @@ function showSummary() {
         })
         .join('')}
     </ol>
-    <button type="button" class="primary">Copy result</button>
-    <p class="next">New NPCs in <span class="countdown">${countdown()}</span></p>`
+    ${
+      daily
+        ? `<button type="button" class="primary">Copy result</button>
+    <p class="next">New NPCs in <span class="countdown">${countdown()}</span></p>
+    <button type="button" class="secondary">Play infinite mode</button>`
+        : `<button type="button" class="primary">Play again</button>
+    <p class="next">Best set ${format(loadInfinite(current.side).best)} pts</p>`
+    }`
 
   for (const row of panel.querySelectorAll<HTMLButtonElement>('.row')) {
     row.addEventListener('click', () => {
@@ -159,16 +299,24 @@ function showSummary() {
     })
   }
 
-  const share = panel.querySelector<HTMLButtonElement>('button.primary')!
-  share.addEventListener('click', async () => {
+  const primary = panel.querySelector<HTMLButtonElement>('button.primary')!
+  const nextSet = () => play(unfinishedSet(current.side) ?? newSet(current.side))
+  if (!daily) {
+    primary.addEventListener('click', nextSet)
+    renderHeader()
+    return
+  }
+
+  primary.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(shareText())
-      share.textContent = 'Copied'
+      await navigator.clipboard.writeText(shareText(current))
+      primary.textContent = 'Copied'
     } catch {
-      share.textContent = 'Copy failed'
+      primary.textContent = 'Copy failed'
     }
-    window.setTimeout(() => (share.textContent = 'Copy result'), 1600)
+    window.setTimeout(() => (primary.textContent = 'Copy result'), 1600)
   })
+  panel.querySelector('button.secondary')!.addEventListener('click', nextSet)
 
   const clock = panel.querySelector<HTMLElement>('.countdown')!
   const timer = window.setInterval(() => {
@@ -176,7 +324,7 @@ function showSummary() {
       window.clearInterval(timer)
       return
     }
-    if (!dayOverridden && dayNumber() !== day) {
+    if (!dayOverridden && dayNumber() !== current.day) {
       location.reload()
       return
     }
@@ -185,10 +333,14 @@ function showSummary() {
   renderHeader()
 }
 
+panel.addEventListener('click', (event) => {
+  if ((event.target as Element).closest('.menu')) showMenu()
+})
+app.querySelector('.home')!.addEventListener('click', showMenu)
+
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || document.activeElement instanceof HTMLButtonElement) return
   panel.querySelector<HTMLButtonElement>('button.primary:not(:disabled)')?.click()
 })
 
-if (results.length >= ROUNDS) showSummary()
-else showRound(results.length)
+showMenu()

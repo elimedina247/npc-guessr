@@ -1,6 +1,15 @@
 # NPC Guessr
 
-A daily game: you get the name and model of an NPC from World of Warcraft Classic (vanilla) and pin where it stands on the map of Azeroth. Five NPCs a day, scored by distance in yards.
+You get the name and model of an NPC from World of Warcraft Classic (vanilla) and pin where it stands on the map of Azeroth, scored by distance in yards.
+
+## Modes
+
+The start screen asks for a side, Horde or Alliance. You only get NPCs friendly to that side, plus neutral ones (friendly to both, or hostile to both).
+
+- **Daily five**: the same five NPCs for everyone on the same side, changing at local midnight.
+- **Infinite mode**: sets of five random NPCs, as many as you like. An NPC does not come back until the others in its tier have been used.
+
+Every five is two famous NPCs, two lesser known and one obscure (`MIX` in `src/daily.ts`). Progress, the chosen side and the best infinite set are kept in the browser's local storage.
 
 ## Run
 
@@ -20,9 +29,11 @@ npm run dev
 `npm run data` rebuilds `public/npcs.json`. It downloads its sources into `data-src/` (git-ignored) the first time:
 
 - [cmangos/classic-db](https://github.com/cmangos/classic-db) (GPL-3.0): NPC names, titles, model ids and spawn positions.
-- [shagu/pfQuest](https://github.com/shagu/pfQuest) (MIT): which zone each NPC is in.
+- [shagu/pfQuest](https://github.com/shagu/pfQuest) (MIT): which zone each NPC is in and which side it is friendly to.
 
 An NPC is in the pool when it has one fixed spot on a continent (all spawns within 120 yd), a unique name, and is either interactable or elite/rare.
+
+Fame is a score from the quest tables: each distinct quest an NPC gives, ends or is the target of counts, low-level quests count more, and class, profession and repeatable quests count little. Faction leaders, world bosses, flight masters and innkeepers get a bonus. A score of 6 or more is famous, 1 or more is lesser known, the rest are obscure. The `icons` list in `scripts/build-data.mjs` forces a few names the score misses (Hogger, Mankrik) into the famous tier.
 
 The same command writes `public/maps.json`: the world bounds of every zone and city map (`scripts/map-bounds.json`, taken from the Classic Era client's `UiMapAssignment` table via wago.tools) plus a 100 yd grid saying which zone each spot belongs to, built from pfQuest's spawn coordinates.
 

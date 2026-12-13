@@ -1,3 +1,4 @@
+import type { Side } from './daily'
 import type { Point } from './geo'
 
 export interface RoundResult {
@@ -7,21 +8,48 @@ export interface RoundResult {
   score: number
 }
 
-const keyFor = (day: number) => `npc-guessr:day:${day}`
+export interface InfiniteState {
+  picks: number[]
+  results: RoundResult[]
+  seen: number[]
+  best: number
+}
 
-export function loadResults(day: number): RoundResult[] {
+const SIDE_KEY = 'npc-guessr:side'
+const dailyKey = (day: number, side: Side) => `npc-guessr:day:${day}:${side}`
+const infiniteKey = (side: Side) => `npc-guessr:infinite:${side}`
+
+function read<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(keyFor(day))
-    return raw ? JSON.parse(raw) : []
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : fallback
   } catch {
-    return []
+    return fallback
   }
 }
 
-export function saveResults(day: number, results: RoundResult[]) {
+function write(key: string, value: unknown) {
   try {
-    localStorage.setItem(keyFor(day), JSON.stringify(results))
+    localStorage.setItem(key, JSON.stringify(value))
   } catch {
     return
   }
 }
+
+export const loadSide = (): Side => (read<string>(SIDE_KEY, 'H') === 'A' ? 'A' : 'H')
+export const saveSide = (side: Side) => write(SIDE_KEY, side)
+
+export const loadDaily = (day: number, side: Side) => read<RoundResult[]>(dailyKey(day, side), [])
+export const saveDaily = (day: number, side: Side, results: RoundResult[]) => write(dailyKey(day, side), results)
+
+export function loadInfinite(side: Side): InfiniteState {
+  const saved = read<Partial<InfiniteState>>(infiniteKey(side), {})
+  return {
+    picks: Array.isArray(saved.picks) ? saved.picks : [],
+    results: Array.isArray(saved.results) ? saved.results : [],
+    seen: Array.isArray(saved.seen) ? saved.seen : [],
+    best: typeof saved.best === 'number' ? saved.best : 0,
+  }
+}
+
+export const saveInfinite = (side: Side, state: InfiniteState) => write(infiniteKey(side), state)

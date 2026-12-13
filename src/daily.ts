@@ -1,5 +1,8 @@
 import type { MapId } from './geo'
 
+export type Side = 'H' | 'A'
+export type Fame = 0 | 1 | 2
+
 export interface Npc {
   id: number
   name: string
@@ -9,6 +12,8 @@ export interface Npc {
   x: number
   y: number
   zone: number
+  side: Side | 'N'
+  fame: Fame
   minLevel: number
   maxLevel: number
   rank: number
@@ -20,10 +25,15 @@ interface PoolFile {
   npcs: Npc[]
 }
 
-export const ROUNDS = 5
+export const MIX: Fame[] = [0, 0, 1, 1, 2]
+export const ROUNDS = MIX.length
+export const fameNames = ['Famous', 'Lesser known', 'Obscure']
+export const sideNames: Record<Side, string> = { H: 'Horde', A: 'Alliance' }
+
 const LAUNCH = new Date(2026, 11, 12)
 const SHUFFLE_SEED = 20261212
 const DAY_MS = 86_400_000
+const sideSeeds: Record<Side, number> = { H: 0, A: 10 }
 
 function mulberry32(seed: number) {
   let state = seed >>> 0
@@ -64,13 +74,43 @@ export function portraitUrl(npc: Npc) {
 export async function loadPool() {
   const response = await fetch(`${import.meta.env.BASE_URL}npcs.json`)
   const file: PoolFile = await response.json()
-  const order = shuffled(file.npcs, SHUFFLE_SEED)
+  const byId = new Map(file.npcs.map((npc) => [npc.id, npc]))
+  const perDay = [0, 1, 2].map((fame) => MIX.filter((slot) => slot === fame).length)
+
+  const tiersFor = (side: Side) =>
+    [0, 1, 2].map((fame) =>
+      shuffled(
+        file.npcs.filter((npc) => npc.fame === fame && (npc.side === side || npc.side === 'N')),
+        SHUFFLE_SEED + sideSeeds[side] + fame,
+      ),
+    )
+  const tiers: Record<Side, Npc[][]> = { H: tiersFor('H'), A: tiersFor('A') }
+
   return {
-    size: order.length,
-    picksFor(day: number) {
-      const start = ((((day - 1) * ROUNDS) % order.length) + order.length) % order.length
-      return Array.from({ length: ROUNDS }, (_, i) => order[(start + i) % order.length])
-    },
+    size: file.npcs.length,
+    byId: (id: number) => byId.get(id),
     zoneName: (npc: Npc) => file.zones[npc.zone],
+    dailyPicks(day: number, side: Side) {
+      const used = [0, 0, 0]
+      return MIX.map((fame) => {
+        const list = tiers[side][fame]
+        const index = (day - 1) * perDay[fame] + used[fame]++
+        return list[((index % list.length) + list.length) % list.length]
+      })
+    },
+    randomPicks(side: Side, seen: Set<number>) {
+      const taken = new Set<number>()
+      return MIX.map((fame) => {
+        const list = tiers[side][fame]
+        let fresh = list.filter((npc) => !seen.has(npc.id) && !taken.has(npc.id))
+        if (fresh.length === 0) {
+          for (const npc of list) seen.delete(npc.id)
+          fresh = list.filter((npc) => !taken.has(npc.id))
+        }
+        const pick = fresh[Math.floor(Math.random() * fresh.length)]
+        taken.add(pick.id)
+        return pick
+      })
+    },
   }
 }
