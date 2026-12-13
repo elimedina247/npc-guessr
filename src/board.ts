@@ -1,4 +1,5 @@
 import type { Atlas, Zone } from './atlas'
+import { SEA } from './paint'
 import {
   WORLD_ART,
   WORLD_HEIGHT,
@@ -29,27 +30,14 @@ const PINCH_IN = 1.25
 const PINCH_OUT = 0.8
 const AT_BASE = 1.02
 const WORLD_NAME = 'Azeroth'
+const LIT = [255, 240, 190]
+const LIT_FILL = 85
+const LIT_EDGE = 215
+const LIT_RIM = 2
 
 const worldFrame: Frame = { left: 0, top: 0, width: WORLD_WIDTH, height: WORLD_HEIGHT }
 
 const spot = (bx: number, by: number) => `${bx.toFixed(2)} ${by.toFixed(2)}`
-
-function curve(points: Point[]) {
-  const spots = points.map(toBoard)
-  const last = spots.length - 1
-  const closed = last > 2 && spots[0].bx === spots[last].bx && spots[0].by === spots[last].by
-  const ring = closed ? spots.slice(0, last) : spots
-  const between = (i: number) => {
-    const a = ring[i % ring.length]
-    const b = ring[(i + 1) % ring.length]
-    return spot((a.bx + b.bx) / 2, (a.by + b.by) / 2)
-  }
-  if (closed) {
-    return `M${between(ring.length - 1)}${ring.map((at, i) => `Q${spot(at.bx, at.by)} ${between(i)}`).join('')}Z`
-  }
-  const bends = ring.slice(1, last).map((at, i) => `Q${spot(at.bx, at.by)} ${between(i + 1)}`)
-  return `M${spot(ring[0].bx, ring[0].by)}${bends.join('')}L${spot(ring[last].bx, ring[last].by)}`
-}
 
 const pinArt = `<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1C5.9 1 1 5.9 1 12c0 8.2 11 19 11 19s11-10.8 11-19C23 5.9 18.1 1 12 1z"/><circle cx="12" cy="12" r="4"/></svg>`
 
@@ -58,8 +46,8 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
     <div class="world" style="width:${WORLD_WIDTH}px;height:${WORLD_HEIGHT}px">
       <img class="world-art" src="${WORLD_ART}" alt="${WORLD_NAME}" draggable="false" referrerpolicy="no-referrer"
         style="width:${WORLD_WIDTH}px;height:${WORLD_HEIGHT}px" />
-      <svg class="borders" viewBox="0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}" width="${WORLD_WIDTH}" height="${WORLD_HEIGHT}"><path class="glow" /><path class="ink" /></svg>
       <div class="shade"></div>
+      <canvas class="lit" width="${WORLD_WIDTH}" height="${WORLD_HEIGHT}"></canvas>
       <svg class="trace" viewBox="0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}" width="${WORLD_WIDTH}" height="${WORLD_HEIGHT}"><path class="route casing" /><path class="route" /><line /></svg>
       <div class="pin guess" hidden>${pinArt}</div>
       <div class="pin answer" hidden>${pinArt}</div>
@@ -74,9 +62,10 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
     </div>`
 
   const world = host.querySelector<HTMLElement>('.world')!
-  const outline = atlas.borders.map(curve).join('')
-  host.querySelectorAll('.borders path').forEach((path) => path.setAttribute('d', outline))
   const shade = host.querySelector<HTMLElement>('.shade')!
+  const lit = host.querySelector<HTMLCanvasElement>('.lit')!
+  const pen = lit.getContext('2d')!
+  const glow = pen.createImageData(WORLD_WIDTH, WORLD_HEIGHT)
   const guessPin = host.querySelector<HTMLElement>('.pin.guess')!
   const answerPin = host.querySelector<HTMLElement>('.pin.answer')!
   const trace = host.querySelector<SVGSVGElement>('.trace')!
@@ -94,6 +83,7 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
   let level: Zone | null = null
   let frame = worldFrame
   let art: HTMLImageElement | null = null
+  let litZone: Zone | null = null
   let guess: Point | null = null
   let travel = 0
   let pinched = false
@@ -162,12 +152,14 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
   function pointAt(clientX: number, clientY: number) {
     const shown = world.getBoundingClientRect()
     const shownScale = shown.width / WORLD_WIDTH
-    return fromBoard((clientX - shown.left) / shownScale, (clientY - shown.top) / shownScale)
+    const point = fromBoard((clientX - shown.left) / shownScale, (clientY - shown.top) / shownScale)
+    return point && (!level || point.map === level.map) ? point : null
   }
 
   function childAt(point: Point | null): Zone | null {
     if (!point) return null
-    if (!level) return atlas.regionAt(point)
+    if (!level) return atlas.landOf(point.map)
+    if (atlas.isLand(level)) return atlas.regionAt(point)
     const zone = atlas.zoneAt(point)
     return zone && zone.host === level.id ? zone : null
   }
@@ -180,10 +172,44 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
     image.src = atlas.imageOf(zone)
   }
 
+  function light(zone: Zone | null) {
+    const shape = zone && atlas.shapeOf(zone)
+    const next = shape ? zone : null
+    if (next === litZone) return
+    litZone = next
+    lit.classList.toggle('shown', shape !== null)
+    if (!shape) return
+    const { regions, kind } = shape
+    const within = (i: number) => (kind === null ? regions[i] !== SEA : regions[i] === kind)
+    const pixels = glow.data
+    for (let i = 0; i < regions.length; i++) {
+      const at = i * 4
+      if (!within(i)) {
+        pixels[at + 3] = 0
+        continue
+      }
+      const col = i % WORLD_WIDTH
+      const row = (i - col) / WORLD_WIDTH
+      let inside = col >= LIT_RIM && col < WORLD_WIDTH - LIT_RIM && row >= LIT_RIM && row < WORLD_HEIGHT - LIT_RIM
+      for (let step = 1; inside && step <= LIT_RIM; step++) {
+        const down = step * WORLD_WIDTH
+        inside = within(i - step) && within(i + step) && within(i - down) && within(i + down)
+      }
+      pixels[at] = LIT[0]
+      pixels[at + 1] = LIT[1]
+      pixels[at + 2] = LIT[2]
+      pixels[at + 3] = inside ? LIT_FILL : LIT_EDGE
+    }
+    pen.putImageData(glow, 0, 0)
+    const rect = frameOf(shape.land)
+    lit.style.cssText = `left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px`
+  }
+
   function describe(hovered: Zone | null) {
     placeName.textContent = (hovered ?? level)?.name ?? WORLD_NAME
     outButton.hidden = !level
     host.classList.toggle('opens', hovered !== null)
+    light(hovered)
   }
 
   function showArt(zone: Zone | null) {
@@ -213,7 +239,7 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
     })
     image.addEventListener('error', retire)
     image.src = atlas.imageOf(zone)
-    world.insertBefore(image, trace)
+    world.insertBefore(image, lit)
     art = image
     warmed.add(zone.id)
   }
@@ -233,7 +259,7 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
     glide(fit)
   }
 
-  const leave = () => enter(level ? atlas.hostOf(level) : null)
+  const leave = () => enter(level ? atlas.parentOf(level) : null)
 
   function wheelCommits(delta: number, now: number) {
     if (now - wheelAt > WHEEL_WINDOW_MS || Math.sign(delta) !== Math.sign(wheelSum)) wheelSum = 0
@@ -442,7 +468,7 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
       const holding = (points: Point[]) =>
         candidates.find((zone) => zone && points.every((point) => atlas.contains(zone, point)))
       const shared = holding(shown) ?? holding([guessed, answer])
-      setLevel(shared ?? null)
+      setLevel(shared ?? (guessed.map === answer.map ? atlas.landOf(answer.map) : null))
       glide(() => (shared ? fit() : frameAround(shown)))
     },
   }

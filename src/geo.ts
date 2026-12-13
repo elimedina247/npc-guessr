@@ -6,8 +6,25 @@ export interface Point {
   y: number
 }
 
-interface Continent {
+export interface Void {
+  x: number
+  y: number
+  reach: number
+}
+
+interface Sheet {
+  xMin: number
+  xMax: number
+  yMin: number
+  yMax: number
+}
+
+export interface Continent {
   map: MapId
+  id: number
+  name: string
+  sheet: Sheet
+  voids: Void[]
   xMin: number
   xMax: number
   yMin: number
@@ -22,9 +39,13 @@ export const WORLD_WIDTH = 1002
 export const WORLD_HEIGHT = 668
 export const WORLD_ART = 'https://wow.zamimg.com/images/wow/classic/maps/enus/original/-1.jpg'
 
-const continents: Continent[] = [
+export const continents: Continent[] = [
   {
     map: 1,
+    id: -6,
+    name: 'Kalimdor',
+    sheet: { xMin: -11733.3, xMax: 12799.9, yMin: -19733.21, yMax: 17066.6 },
+    voids: [{ x: 4817, y: -2653, reach: 1250 }],
     xMin: -12800,
     xMax: 12266.7,
     yMin: -9600,
@@ -36,6 +57,14 @@ const continents: Continent[] = [
   },
   {
     map: 0,
+    id: -3,
+    name: 'Eastern Kingdoms',
+    sheet: { xMin: -16000, xMax: 7466.6, yMin: -19199.9, yMax: 16000 },
+    voids: [
+      { x: 5534, y: -5078, reach: 400 },
+      { x: 5359, y: -6834, reach: 400 },
+      { x: 6413, y: -4727, reach: 400 },
+    ],
     xMin: -16000,
     xMax: 6933.3,
     yMin: -7466.7,

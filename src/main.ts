@@ -217,7 +217,7 @@ function showRound(current: Game, index: number) {
   panel.innerHTML = `
     ${roundLabel(current, index)}
     ${card(current.picks[index])}
-    <p class="hint">Where does this NPC stand? Click a zone to open its map, drop a pin, then lock it in.</p>
+    <p class="hint">Where does this NPC stand? Open a continent, then a zone, drop a pin and lock it in.</p>
     <button type="button" class="primary" disabled>Lock in guess</button>`
   panel.querySelector('button.primary')!.addEventListener('click', () => lockIn(current, index))
   renderHeader()

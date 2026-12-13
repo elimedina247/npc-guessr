@@ -41,9 +41,9 @@ The same command writes `public/maps.json`: the world bounds of every zone and c
 
 ## Map
 
-The top level is the game's single world map with both continents. Clicking a zone, or zooming in over it, opens that zone's in-game map, and doing the same over a capital city on a zone map opens the city map. Zoom out, right-click, or the arrow in the map label goes back up a level. A click anywhere else drops the pin.
+The top level is the game's single world map with both continents. Clicking a continent, or zooming in over it, opens that continent's in-game map, which has the zone borders painted on it. Doing the same over a zone opens the zone map, and over a capital city on a zone map opens the city map. Zoom out, right-click, or the arrow in the map label goes back up a level. On a zone or city map a click anywhere else drops the pin.
 
-Zone borders on the world map are traced in the browser from the same 100 yd grid (`src/regions.ts`), after a majority vote smooths it, so a click lands in the zone the lines show. Borders are drawn only between two zones, not along coasts.
+The zone under the mouse on a continent map is lit, and a click opens it. Its shape is read in the browser from the continent art itself (`src/paint.ts`): the 100 yd grid, smoothed by a majority vote (`src/regions.ts`), says roughly where each zone is, and each zone then grows outward from there until it meets the dark painted border lines or the coast. The edges are rough where the continent's name is lettered across the map. If the art cannot be read, clicks fall back to the grid and nothing is lit.
 
 The map art is about 1002 px wide, which is the game's own size, so zoom stops once an image is shown at 1.5x that (`MAX_UPSCALE` in `src/board.ts`).
 

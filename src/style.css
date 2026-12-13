@@ -502,30 +502,6 @@ button {
     0 calc(14px * var(--inv, 1)) calc(40px * var(--inv, 1)) rgb(0 0 0 / 0.65);
 }
 
-.borders {
-  position: absolute;
-  left: 0;
-  top: 0;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.borders path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.borders .glow {
-  stroke: rgb(255 238 196 / 0.3);
-  stroke-width: calc(3.5px * var(--inv, 1));
-}
-
-.borders .ink {
-  stroke: rgb(52 31 12 / 0.8);
-  stroke-width: calc(1.3px * var(--inv, 1));
-}
-
 .shade {
   position: absolute;
   inset: -3000px;
@@ -549,6 +525,16 @@ button {
 
 .zone-art.shown {
   opacity: 1;
+}
+
+.lit {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+
+.lit.shown {
+  display: block;
 }
 
 .place {
