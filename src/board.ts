@@ -1,15 +1,5 @@
 import type { Atlas, Zone } from './atlas'
-import {
-  IMAGE_HEIGHT,
-  IMAGE_WIDTH,
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
-  distanceBetween,
-  fromBoard,
-  panels,
-  toBoard,
-  type Point,
-} from './geo'
+import { WORLD_ART, WORLD_HEIGHT, WORLD_WIDTH, distanceBetween, fromBoard, toBoard, type Point } from './geo'
 
 interface Frame {
   left: number
@@ -19,6 +9,7 @@ interface Frame {
 }
 
 const PAN_THRESHOLD = 6
+const EDGE = 14
 const MAX_UPSCALE = 1.5
 const GLIDE_MS = 650
 const FADE_MS = 400
@@ -37,15 +28,8 @@ const pinArt = `<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1C5.9 1
 export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Point) => void) {
   host.innerHTML = `
     <div class="world" style="width:${WORLD_WIDTH}px;height:${WORLD_HEIGHT}px">
-      ${panels
-        .map(
-          (panel) => `
-        <div class="continent" style="left:${panel.left}px;width:${panel.width}px;height:${WORLD_HEIGHT}px">
-          <img src="${panel.image}" alt="${panel.name}" draggable="false" referrerpolicy="no-referrer"
-            style="left:${-panel.u0 * IMAGE_WIDTH}px;width:${IMAGE_WIDTH}px;height:${IMAGE_HEIGHT}px" />
-        </div>`,
-        )
-        .join('')}
+      <img class="world-art" src="${WORLD_ART}" alt="${WORLD_NAME}" draggable="false" referrerpolicy="no-referrer"
+        style="width:${WORLD_WIDTH}px;height:${WORLD_HEIGHT}px" />
       <div class="shade"></div>
       <svg class="trace" viewBox="0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}" width="${WORLD_WIDTH}" height="${WORLD_HEIGHT}"><line /></svg>
       <div class="pin guess" hidden>${pinArt}</div>
@@ -90,7 +74,7 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
   const warmed = new Set<number>()
 
   const size = () => host.getBoundingClientRect()
-  const artDensity = () => (level ? IMAGE_WIDTH / frame.width : 1)
+  const artDensity = () => (level ? WORLD_WIDTH / frame.width : 1)
   const maxScale = () => Math.max(minScale, artDensity() * MAX_UPSCALE)
   const atBase = () => scale <= minScale * AT_BASE
 
@@ -119,7 +103,7 @@ export function createBoard(host: HTMLElement, atlas: Atlas, onPick: (point: Poi
 
   function measure() {
     const { width, height } = size()
-    minScale = Math.min(width / frame.width, height / frame.height)
+    minScale = Math.min(Math.max(1, width - 2 * EDGE) / frame.width, Math.max(1, height - 2 * EDGE) / frame.height)
   }
 
   function fit() {

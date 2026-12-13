@@ -6,79 +6,70 @@ export interface Point {
   y: number
 }
 
-export interface Panel {
+interface Continent {
   map: MapId
-  name: string
-  image: string
   xMin: number
   xMax: number
   yMin: number
   yMax: number
-  u0: number
-  u1: number
   left: number
-  width: number
+  top: number
+  right: number
+  bottom: number
 }
 
-export const IMAGE_WIDTH = 1002
-export const IMAGE_HEIGHT = 668
-const GAP = 14
+export const WORLD_WIDTH = 1002
+export const WORLD_HEIGHT = 668
+export const WORLD_ART = 'https://wow.zamimg.com/images/wow/classic/maps/enus/original/-1.jpg'
 
-const mapArt = (id: number) => `https://wow.zamimg.com/images/wow/classic/maps/enus/original/${id}.jpg`
-
-const specs = [
+const continents: Continent[] = [
   {
-    map: 1 as MapId,
-    name: 'Kalimdor',
-    image: mapArt(-6),
-    xMin: -11733.3,
-    xMax: 12799.9,
-    yMin: -19733.21,
-    yMax: 17066.6,
-    u0: 0.26,
-    u1: 0.74,
+    map: 1,
+    xMin: -12800,
+    xMax: 12266.7,
+    yMin: -9600,
+    yMax: 6933.3,
+    left: 0.0399,
+    top: 0.0855,
+    right: 0.4083,
+    bottom: 0.9234,
   },
   {
-    map: 0 as MapId,
-    name: 'Eastern Kingdoms',
-    image: mapArt(-3),
+    map: 0,
     xMin: -16000,
-    xMax: 7466.6,
-    yMin: -19199.9,
-    yMax: 16000,
-    u0: 0.22,
-    u1: 0.68,
+    xMax: 6933.3,
+    yMin: -7466.7,
+    yMax: 8000,
+    left: 0.5505,
+    top: 0.0994,
+    right: 0.8966,
+    bottom: 0.8691,
   },
 ]
 
-export const panels: Panel[] = []
-let cursor = 0
-for (const spec of specs) {
-  const width = (spec.u1 - spec.u0) * IMAGE_WIDTH
-  panels.push({ ...spec, left: cursor, width })
-  cursor += width + GAP
-}
-
-export const WORLD_WIDTH = cursor - GAP
-export const WORLD_HEIGHT = IMAGE_HEIGHT
-
 export function toBoard(point: Point) {
-  const panel = panels.find((candidate) => candidate.map === point.map)!
-  const u = (panel.yMax - point.y) / (panel.yMax - panel.yMin)
-  const v = (panel.xMax - point.x) / (panel.xMax - panel.xMin)
-  return { bx: panel.left + (u - panel.u0) * IMAGE_WIDTH, by: v * IMAGE_HEIGHT }
+  const land = continents.find((candidate) => candidate.map === point.map)!
+  const across = (land.yMax - point.y) / (land.yMax - land.yMin)
+  const down = (land.xMax - point.x) / (land.xMax - land.xMin)
+  return {
+    bx: (land.left + across * (land.right - land.left)) * WORLD_WIDTH,
+    by: (land.top + down * (land.bottom - land.top)) * WORLD_HEIGHT,
+  }
 }
 
 export function fromBoard(bx: number, by: number): Point | null {
-  if (by < 0 || by > WORLD_HEIGHT) return null
-  const panel = panels.find((candidate) => bx >= candidate.left && bx <= candidate.left + candidate.width)
-  if (!panel) return null
-  const u = panel.u0 + (bx - panel.left) / IMAGE_WIDTH
-  const v = by / IMAGE_HEIGHT
+  const u = bx / WORLD_WIDTH
+  const v = by / WORLD_HEIGHT
+  const land = continents.find(
+    (candidate) => u >= candidate.left && u <= candidate.right && v >= candidate.top && v <= candidate.bottom,
+  )
+  if (!land) return null
+  const across = (u - land.left) / (land.right - land.left)
+  const down = (v - land.top) / (land.bottom - land.top)
   return {
-    map: panel.map,
-    x: panel.xMax - v * (panel.xMax - panel.xMin),
-    y: panel.yMax - u * (panel.yMax - panel.yMin),
+    map: land.map,
+    x: land.xMax - down * (land.xMax - land.xMin),
+    y: land.yMax - across * (land.yMax - land.yMin),
   }
 }
 

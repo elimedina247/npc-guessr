@@ -1,6 +1,6 @@
 # NPC Guessr
 
-A daily game: you get the name and model of an NPC from World of Warcraft Classic (vanilla) and pin where it stands on the Kalimdor / Eastern Kingdoms map. Five NPCs a day, scored by distance in yards.
+A daily game: you get the name and model of an NPC from World of Warcraft Classic (vanilla) and pin where it stands on the map of Azeroth. Five NPCs a day, scored by distance in yards.
 
 ## Run
 
@@ -28,7 +28,7 @@ The same command writes `public/maps.json`: the world bounds of every zone and c
 
 ## Map
 
-Zooming in over a zone opens that zone's in-game map, and zooming in over a capital city on a zone map opens the city map. Zoom out, right-click, or the arrow in the map label goes back up a level. A pin can be dropped at any level.
+The top level is the game's single world map with both continents. Zooming in over a zone opens that zone's in-game map, and zooming in over a capital city on a zone map opens the city map. Zoom out, right-click, or the arrow in the map label goes back up a level. A pin can be dropped at any level.
 
 The map art is about 1002 px wide, which is the game's own size, so zoom stops once an image is shown at 1.5x that (`MAX_UPSCALE` in `src/board.ts`).
 
