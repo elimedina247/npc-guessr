@@ -18,6 +18,14 @@ const sources = {
     path: 'data-src/pfquest/zones-enUS.lua',
     url: 'https://raw.githubusercontent.com/shagu/pfQuest/master/db/enUS/zones.lua',
   },
+  factions: {
+    path: 'data-src/wago/Faction.csv',
+    url: 'https://wago.tools/db2/Faction/csv?build=1.15.9.71313',
+  },
+  factionTemplates: {
+    path: 'data-src/wago/FactionTemplate.csv',
+    url: 'https://wago.tools/db2/FactionTemplate/csv?build=1.15.9.71313',
+  },
 }
 
 const playable = {
@@ -68,6 +76,48 @@ const icons = new Set([
   'Tal',
   'Michael Garrett',
 ])
+const unlistedReputations = new Set(['Battleground Neutral'])
+const groupNames = {
+  Theramore: 'Theramore',
+  Dalaran: 'Dalaran',
+  'Silvermoon Remnant': 'Silvermoon Remnant',
+  'Hillsbrad Militia': 'Hillsbrad Militia',
+  'Human, Night Watch': 'Night Watch',
+  'Revantusk Trolls': 'Revantusk Trolls',
+  'Scarlet Crusade': 'Scarlet Crusade',
+  'Defias Brotherhood': 'Defias Brotherhood',
+  'Venture Company': 'Venture Company',
+  "Kurzen's Mercenaries": "Kurzen's Mercenaries",
+  'Dark Iron Dwarves': 'Dark Iron Dwarves',
+  'Undead, Scourge': 'Scourge',
+  'Lost Ones': 'Lost Ones',
+  Maraudine: 'Maraudine Centaur',
+  'Centaur, Kolkar': 'Kolkar Centaur',
+  'Centaur, Galak': 'Galak Centaur',
+  'Orc, Blackrock': 'Blackrock Orcs',
+  'Orc, Dragonmaw': 'Dragonmaw Orcs',
+  'Troll, Frostmane': 'Frostmane Trolls',
+  'Troll, Bloodscalp': 'Bloodscalp Trolls',
+  'Troll, Skullsplitter': 'Skullsplitter Trolls',
+  'Troll, Vilebranch': 'Vilebranch Trolls',
+  'Troll, Witherbark': 'Witherbark Trolls',
+  'Gnoll - Riverpaw': 'Riverpaw Gnolls',
+  'Gnoll - Redridge': 'Redridge Gnolls',
+  'Gnoll - Shadowhide': 'Shadowhide Gnolls',
+  'Gnoll - Mosshide': 'Mosshide Gnolls',
+  'Gnoll - Rothide': 'Rothide Gnolls',
+  'Gnoll - Mudsnout': 'Mudsnout Gnolls',
+  'Gnome - Leper': 'Leper Gnomes',
+  'Quilboar, Bristleback': 'Bristleback Quilboar',
+  'Quilboar, Razorfen': 'Razorfen Quilboar',
+  'Quilboar, Razormane': 'Razormane Quilboar',
+  'Quilboar, Razormane 2': 'Razormane Quilboar',
+  'Dragonflight, Black': 'Black Dragonflight',
+  'Dragonflight, Green': 'Green Dragonflight',
+  'Dragonflight, Red': 'Red Dragonflight',
+  'Dragonflight, Blue': 'Blue Dragonflight',
+  'Dragonflight, Bronze': 'Bronze Dragonflight',
+}
 const skippedCreatureTypes = new Set([8, 10, 11, 12])
 const skippedNames = /trigger|bunny|dummy|unused|\bdnd\b|\btest\b|credit|spawner|visual|invisible|stalker|placeholder|[[\]()<>_]/i
 
@@ -245,11 +295,58 @@ function readZoneNames(zonesLua) {
   return names
 }
 
+function tableOf(csv) {
+  const rows = []
+  let row = []
+  let cell = ''
+  let quoted = false
+  for (let i = 0; i < csv.length; i++) {
+    const ch = csv[i]
+    if (quoted) {
+      if (ch !== '"') cell += ch
+      else if (csv[i + 1] === '"') {
+        cell += '"'
+        i++
+      } else quoted = false
+    } else if (ch === '"') quoted = true
+    else if (ch === ',') {
+      row.push(cell)
+      cell = ''
+    } else if (ch === '\n') {
+      row.push(cell)
+      rows.push(row)
+      row = []
+      cell = ''
+    } else if (ch !== '\r') cell += ch
+  }
+  if (cell || row.length) rows.push([...row, cell])
+  const [header, ...body] = rows
+  return body.map((values) => Object.fromEntries(header.map((name, c) => [name, values[c]])))
+}
+
 const sql = gunzipSync(readFileSync(await ensure(sources.cmangos))).toString('utf8')
 const { zoneOf, sideOf, sightings } = readPfQuestUnits(readFileSync(await ensure(sources.units), 'utf8'))
 const mapBounds = JSON.parse(readFileSync(join(root, 'scripts/map-bounds.json'), 'utf8'))
 const boundsOf = new Map(mapBounds.map((zone) => [zone.id, zone]))
 const zoneNames = readZoneNames(readFileSync(await ensure(sources.zones), 'utf8'))
+
+const factions = new Map(
+  tableOf(readFileSync(await ensure(sources.factions), 'utf8')).map((row) => [Number(row.ID), row]),
+)
+const factionOf = new Map(
+  tableOf(readFileSync(await ensure(sources.factionTemplates), 'utf8')).map((row) => [
+    Number(row.ID),
+    factions.get(Number(row.Faction)),
+  ]),
+)
+
+function factionNameOf(template) {
+  const faction = factionOf.get(template.Faction)
+  if (!faction) return null
+  const name = faction.Name_lang.trim()
+  if (Number(faction.ReputationIndex) < 0) return groupNames[name] ?? null
+  return unlistedReputations.has(name) ? null : name
+}
 
 const templates = rowsOf(sql, 'creature_template')
 const spawns = rowsOf(sql, 'creature')
@@ -419,10 +516,12 @@ for (const template of templates) {
   const routes = points
     .map(routeOf)
     .filter((route) => route && route.some(([px, py]) => Math.hypot(px - x, py - y) > minRouteReach))
+  const faction = factionNameOf(template)
   npcs.push({
     id: template.Entry,
     name: template.Name,
     title: template.SubName || null,
+    ...(faction ? { faction } : {}),
     display: template.ModelId1,
     map,
     x: Math.round(x),
@@ -466,6 +565,22 @@ console.log('dropped', dropped)
 const mix = {}
 for (const npc of npcs) mix[`${npc.side}${npc.fame}`] = (mix[`${npc.side}${npc.fame}`] ?? 0) + 1
 console.log('side and fame', mix)
+const tally = (names) => {
+  const counts = {}
+  for (const name of names) counts[name] = (counts[name] ?? 0) + 1
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, count]) => `${name} ${count}`)
+    .join(', ')
+}
+const templateOf = new Map(templates.map((template) => [template.Entry, template]))
+const unnamed = npcs.filter((npc) => !npc.faction)
+console.log(`factions: ${npcs.length - unnamed.length} npcs named, ${unnamed.length} without`)
+console.log('factions shown', tally(npcs.filter((npc) => npc.faction).map((npc) => npc.faction)))
+console.log(
+  'factions hidden',
+  tally(unnamed.map((npc) => factionOf.get(templateOf.get(npc.id).Faction)?.Name_lang.trim() ?? 'unknown')),
+)
 const routed = npcs.filter((npc) => npc.routes)
 const lengthOf = (route) => {
   let length = 0
