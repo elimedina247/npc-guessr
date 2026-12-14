@@ -1,3 +1,4 @@
+import { dataUrl, editionSeed, portraitArtUrl } from './edition'
 import type { MapId } from './geo'
 
 export type Side = 'H' | 'A'
@@ -70,11 +71,11 @@ export function msUntilTomorrow(now = new Date()) {
 }
 
 export function portraitUrl(npc: Npc) {
-  return `https://wow.zamimg.com/modelviewer/classic/webthumbs/npc/${npc.display & 255}/${npc.display}.webp`
+  return portraitArtUrl(npc.display)
 }
 
 export async function loadPool() {
-  const response = await fetch(`${import.meta.env.BASE_URL}npcs.json`)
+  const response = await fetch(dataUrl('npcs.json'))
   const file: PoolFile = await response.json()
   const byId = new Map(file.npcs.map((npc) => [npc.id, npc]))
   const perDay = [0, 1, 2].map((fame) => MIX.filter((slot) => slot === fame).length)
@@ -83,7 +84,7 @@ export async function loadPool() {
     [0, 1, 2].map((fame) =>
       shuffled(
         file.npcs.filter((npc) => npc.fame === fame && (npc.side === side || npc.side === 'N')),
-        SHUFFLE_SEED + sideSeeds[side] + fame,
+        SHUFFLE_SEED + editionSeed + sideSeeds[side] + fame,
       ),
     )
   const tiers: Record<Side, Npc[][]> = { H: tiersFor('H'), A: tiersFor('A') }

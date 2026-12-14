@@ -205,6 +205,16 @@ body {
   border-color: var(--gold);
 }
 
+.edition {
+  padding: 10px;
+  font-size: 15px;
+}
+
+.edition[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
 .side-H[aria-pressed='true'] {
   border-color: var(--horde-edge);
   background: var(--horde);

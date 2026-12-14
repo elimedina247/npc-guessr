@@ -18,7 +18,25 @@ const sources = {
     path: 'data-src/pfquest/zones-enUS.lua',
     url: 'https://raw.githubusercontent.com/shagu/pfQuest/master/db/enUS/zones.lua',
   },
+  foreverTraces: {
+    path: 'data-src/questie-forever/foreverNpcTraces.lua',
+    url: 'https://raw.githubusercontent.com/Questie/QuestieDB/HEAD/src/corrections/Forever/traces/foreverNpcTraces.lua',
+  },
+  foreverFixes: {
+    path: 'data-src/questie-forever/foreverNPCFixes.lua',
+    url: 'https://raw.githubusercontent.com/Questie/QuestieDB/HEAD/src/corrections/Forever/foreverNPCFixes.lua',
+  },
+  foreverAssignments: {
+    path: 'data-src/wago-forever/UiMapAssignment.csv',
+    url: 'https://wago.tools/db2/UiMapAssignment/csv?product=wowf',
+  },
+  foreverMaps: {
+    path: 'data-src/wago-forever/UiMap.csv',
+    url: 'https://wago.tools/db2/UiMap/csv?product=wowf',
+  },
 }
+
+const foreverNewZones = [616, 16591, 16651]
 
 const playable = {
   0: { xMin: -16000, xMax: 6933.3, yMin: -7466.7, yMax: 8000 },
@@ -460,6 +478,131 @@ for (const sighting of sightings) {
 const grids = { 0: gridFor(0, labelled), 1: gridFor(1, labelled) }
 writeFileSync(join(root, 'public/maps.json'), JSON.stringify({ cell: gridCell, zones: mapBounds, grids }))
 console.log(`labelled points ${labelled.length}, grid runs ${grids[0].runs.length / 2} + ${grids[1].runs.length / 2}`)
+
+function readCsv(text) {
+  const lines = text.split(/\r?\n/).filter((line) => line.length)
+  const cells = (line) => [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((match) => match[1].replace(/^"|"$/g, '').replace(/""/g, '"'))
+  const header = cells(lines[0])
+  return lines.slice(1).map((line) => {
+    const values = cells(line)
+    return Object.fromEntries(header.map((name, index) => [name, values[index]]))
+  })
+}
+
+const luaEntries = (lua) => {
+  const parts = lua.split(/\n        \[(\d+)\] = \{/)
+  const entries = new Map()
+  for (let i = 1; i < parts.length - 1; i += 2) entries.set(Number(parts[i]), parts[i + 1])
+  return entries
+}
+
+const spawnGroups = (body) =>
+  [...body.matchAll(/\[(?:zoneIDs\.(\w+)|(\d+))\]\s*=\s*\{((?:\s*\{[^{}]*\},?)*)\s*\}/g)].map((match) => ({
+    key: match[1] ?? Number(match[2]),
+    spots: [...match[3].matchAll(/\{\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/g)].map((spot) => [Number(spot[1]), Number(spot[2])]),
+  }))
+
+const spawnsLine = (entry) => /\[npcKeys\.spawns\] = (.*)$/m.exec(entry)?.[1] ?? null
+
+const uiMapNames = new Map(readCsv(readFileSync(await ensure(sources.foreverMaps), 'utf8')).map((row) => [row.ID, row.Name_lang]))
+const foreverAreas = new Map()
+for (const row of readCsv(readFileSync(await ensure(sources.foreverAssignments), 'utf8'))) {
+  const area = Number(row.AreaID)
+  const whole = Number(row.UiMin_0) === 0 && Number(row.UiMin_1) === 0 && Number(row.UiMax_0) === 1 && Number(row.UiMax_1) === 1
+  if (!area || !whole || foreverAreas.has(area)) continue
+  foreverAreas.set(area, {
+    id: area,
+    name: uiMapNames.get(row.UiMapID),
+    map: Number(row.MapID),
+    xMin: Number(Number(row.Region_0).toFixed(2)),
+    xMax: Number(Number(row.Region_3).toFixed(2)),
+    yMin: Number(Number(row.Region_1).toFixed(2)),
+    yMax: Number(Number(row.Region_4).toFixed(2)),
+  })
+}
+
+const foreverBounds = mapBounds.map((zone) => {
+  const now = foreverAreas.get(zone.id)
+  return now && now.map === zone.map ? { ...zone, xMin: now.xMin, xMax: now.xMax, yMin: now.yMin, yMax: now.yMax } : zone
+})
+for (const id of foreverNewZones) {
+  const zone = foreverAreas.get(id)
+  if (!zone || (zone.map !== 0 && zone.map !== 1)) throw new Error(`no Forever bounds for zone ${id}`)
+  foreverBounds.push(zone)
+}
+const foreverBoundsOf = new Map(foreverBounds.map((zone) => [zone.id, zone]))
+const zoneKey = (name) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')
+const foreverZoneByKey = new Map(foreverBounds.map((zone) => [zoneKey(zone.name), zone]))
+const spotIn = (zone, [across, down]) => ({
+  map: zone.map,
+  zone: zone.id,
+  x: zone.xMax - (down / 100) * (zone.xMax - zone.xMin),
+  y: zone.yMax - (across / 100) * (zone.yMax - zone.yMin),
+})
+
+const traces = luaEntries(readFileSync(await ensure(sources.foreverTraces), 'utf8'))
+const fixes = luaEntries(readFileSync(await ensure(sources.foreverFixes), 'utf8'))
+
+const foreverDropped = {}
+const foreverDrop = (reason) => {
+  foreverDropped[reason] = (foreverDropped[reason] ?? 0) + 1
+}
+const moved = []
+const foreverNpcs = []
+for (const npc of npcs) {
+  if (!traces.has(npc.id)) {
+    foreverDrop('not met in Forever')
+    continue
+  }
+  const line = fixes.has(npc.id) ? spawnsLine(fixes.get(npc.id)) : null
+  if (line === null) {
+    foreverNpcs.push(npc)
+    continue
+  }
+  const groups = spawnGroups(line).filter((group) => group.spots.length)
+  if (groups.length === 0) {
+    foreverDrop('removed in Forever')
+    continue
+  }
+  const zone = groups.length === 1 ? (typeof groups[0].key === 'number' ? foreverBoundsOf.get(groups[0].key) : foreverZoneByKey.get(groups[0].key)) : null
+  if (!zone) {
+    foreverDrop('moved off the maps')
+    continue
+  }
+  const points = groups[0].spots.map((spot) => spotIn(zone, spot))
+  const x = points.reduce((sum, point) => sum + point.x, 0) / points.length
+  const y = points.reduce((sum, point) => sum + point.y, 0) / points.length
+  if (Math.max(...points.map((point) => Math.hypot(point.x - x, point.y - y))) > maxClusterRadius) {
+    foreverDrop('spread out')
+    continue
+  }
+  const { routes, ...rest } = npc
+  const shift = zone.map === npc.map ? Math.round(Math.hypot(x - npc.x, y - npc.y)) : Infinity
+  moved.push(`${npc.name} ${shift} yd`)
+  foreverNpcs.push({ ...rest, map: zone.map, x: Math.round(x), y: Math.round(y), zone: zone.id })
+}
+
+const foreverZones = {}
+for (const npc of foreverNpcs) foreverZones[npc.zone] = foreverBoundsOf.get(npc.zone)?.name ?? zoneNames.get(npc.zone)
+mkdirSync(join(root, 'public/forever'), { recursive: true })
+writeFileSync(join(root, 'public/forever/npcs.json'), JSON.stringify({ zones: foreverZones, npcs: foreverNpcs }))
+
+const foreverLabelled = [...labelled]
+for (const entry of traces.values()) {
+  const line = spawnsLine(entry)
+  if (!line) continue
+  for (const group of spawnGroups(line)) {
+    if (!foreverNewZones.includes(group.key)) continue
+    const zone = foreverBoundsOf.get(group.key)
+    for (const spot of group.spots) foreverLabelled.push(spotIn(zone, spot))
+  }
+}
+const foreverGrids = { 0: gridFor(0, foreverLabelled), 1: gridFor(1, foreverLabelled) }
+writeFileSync(join(root, 'public/forever/maps.json'), JSON.stringify({ cell: gridCell, zones: foreverBounds, grids: foreverGrids }))
+console.log(`forever: kept ${foreverNpcs.length} of ${npcs.length}, labelled points ${foreverLabelled.length}`)
+console.log('forever dropped', foreverDropped)
+console.log('forever moved', moved.join(', '))
+console.log('forever zone bounds changed', foreverBounds.filter((zone, index) => index < mapBounds.length && zone !== mapBounds[index]).map((zone) => zone.name).join(', '))
 
 console.log(`templates ${templates.length}, spawns ${spawns.length}, kept ${npcs.length}`)
 console.log('dropped', dropped)

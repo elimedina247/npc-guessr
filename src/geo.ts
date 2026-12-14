@@ -1,3 +1,5 @@
+import { edition, mapArtUrl } from './edition'
+
 export type MapId = 0 | 1
 
 export interface Point {
@@ -37,7 +39,7 @@ export interface Continent {
 
 export const WORLD_WIDTH = 1002
 export const WORLD_HEIGHT = 668
-export const WORLD_ART = 'https://wow.zamimg.com/images/wow/classic/maps/enus/original/-1.jpg'
+export const WORLD_ART = mapArtUrl(-1)
 
 export const continents: Continent[] = [
   {
@@ -45,7 +47,7 @@ export const continents: Continent[] = [
     id: -6,
     name: 'Kalimdor',
     sheet: { xMin: -11733.3, xMax: 12799.9, yMin: -19733.21, yMax: 17066.6 },
-    voids: [{ x: 4817, y: -2653, reach: 1250 }],
+    voids: edition === 'classic' ? [{ x: 4817, y: -2653, reach: 1250 }] : [],
     xMin: -12800,
     xMax: 12266.7,
     yMin: -9600,

@@ -11,6 +11,7 @@ import {
   type Npc,
   type Side,
 } from './daily'
+import { chooseEdition, edition, editionNames, editions, gameNames } from './edition'
 import { distanceBetween, nearestSpot, type Point } from './geo'
 import { MAX_SCORE, scoreFor, tierEmoji, tierOf } from './scoring'
 import { loadDaily, loadInfinite, loadSide, saveDaily, saveInfinite, saveSide, type RoundResult } from './store'
@@ -136,13 +137,13 @@ function roundLabel(index: number) {
 
 function renderHeader() {
   if (!game) {
-    dayLabel.textContent = `Day ${today()}`
+    dayLabel.textContent = `${editionNames[edition]} · Day ${today()}`
     pips.innerHTML = ''
     total.textContent = ''
     return
   }
   const { picks, results } = game
-  dayLabel.textContent = `${game.mode === 'daily' ? `Day ${game.day}` : 'Infinite'} · ${sideNames[game.side]}`
+  dayLabel.textContent = `${editionNames[edition]} · ${game.mode === 'daily' ? `Day ${game.day}` : 'Infinite'} · ${sideNames[game.side]}`
   pips.innerHTML = picks
     .map((_, index) => {
       const result = results[index]
@@ -181,6 +182,16 @@ function showMenu() {
       : 'Five random NPCs, as many sets as you like'
   const options: Side[] = ['H', 'A']
   panel.innerHTML = `
+    <p class="step"><span>Game version</span></p>
+    <div class="sides" role="group" aria-label="Game version">
+      ${editions
+        .map(
+          (option) =>
+            `<button type="button" class="side edition" data-edition="${option}" aria-pressed="${option === edition}">${editionNames[option]}</button>`,
+        )
+        .join('')}
+    </div>
+    <p class="hint">NPCs and maps from ${gameNames[edition]}. Each version keeps its own daily five and progress.</p>
     <p class="step"><span>Choose your side</span></p>
     <div class="sides" role="group" aria-label="Side">
       ${options
@@ -194,7 +205,10 @@ function showMenu() {
     <button type="button" class="primary mode" data-mode="daily"><span>Daily five</span><small>${dailyNote}</small></button>
     <button type="button" class="secondary mode" data-mode="infinite"><span>Infinite mode</span><small>${infiniteNote}</small></button>`
 
-  for (const button of panel.querySelectorAll<HTMLButtonElement>('.side')) {
+  for (const button of panel.querySelectorAll<HTMLButtonElement>('.edition')) {
+    button.addEventListener('click', () => chooseEdition(button.dataset.edition === 'classic' ? 'classic' : 'forever'))
+  }
+  for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-side]')) {
     button.addEventListener('click', () => {
       side = button.dataset.side === 'A' ? 'A' : 'H'
       saveSide(side)
@@ -253,7 +267,7 @@ function showOutcome(current: Game, index: number) {
 
 function shareText(current: Game) {
   const squares = current.results.map((result) => tierEmoji[tierOf(result.score)]).join('')
-  return `NPC Guessr day ${current.day} · ${sideNames[current.side]}\n${format(totalOf(current.results))} / ${maxTotal}\n${squares}`
+  return `NPC Guessr ${editionNames[edition]} day ${current.day} · ${sideNames[current.side]}\n${format(totalOf(current.results))} / ${maxTotal}\n${squares}`
 }
 
 function countdown() {

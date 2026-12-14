@@ -1,6 +1,12 @@
 # NPC Guessr
 
-You get the name and model of an NPC from World of Warcraft Classic (vanilla) and pin where it stands on the map of Azeroth, scored by distance in yards.
+You get the name and model of an NPC from World of Warcraft and pin where it stands on the map of Azeroth, scored by distance in yards.
+
+## Versions
+
+The start screen has a switch between **Forever** (World of Warcraft: Forever, the default) and **Classic** (vanilla). The choice is kept in the browser, and changing it reloads the page. Each version has its own NPC list, maps, daily five and saved progress (`src/edition.ts`).
+
+The Forever version only has NPCs with a model picture, which today means Classic NPCs that players have met in Forever. NPCs new in Forever are left out because no open source gives their model ids. Forever's new zones on the two continents (Mount Hyjal, Riverglades, Shen'dralas) are on the map and can be opened, but no NPC in the pool stands in them. Zephras Isle and the Darkspear Islands are separate maps and are not included.
 
 ## Modes
 
@@ -26,10 +32,14 @@ npm run dev
 
 ## Data
 
-`npm run data` rebuilds `public/npcs.json`. It downloads its sources into `data-src/` (git-ignored) the first time:
+`npm run data` rebuilds `public/npcs.json` and `public/maps.json` for Classic and the same two files under `public/forever/`. It downloads its sources into `data-src/` (git-ignored) the first time:
 
 - [cmangos/classic-db](https://github.com/cmangos/classic-db) (GPL-3.0): NPC names, titles, model ids and spawn positions.
 - [shagu/pfQuest](https://github.com/shagu/pfQuest) (MIT): which zone each NPC is in and which side it is friendly to.
+- [Questie/QuestieDB](https://github.com/Questie/QuestieDB) (offered under GPL-3.0, see its `LICENSE.md`), Forever only: the NPCs players have met in Forever (`foreverNpcTraces.lua`), NPCs that moved or were removed (`foreverNPCFixes.lua`), and recorded positions in the new zones, used only to tell which zone a spot belongs to.
+- [wago.tools](https://wago.tools) exports of the Forever client's `UiMapAssignment` and `UiMap` tables: the world bounds of every Forever zone map.
+
+The Forever pool is the Classic pool minus NPCs nobody has met in Forever and NPCs QuestieDB marks as removed, with QuestieDB's Forever position where it has one. All other Forever positions are the Classic ones.
 
 An NPC is in the pool when it has one fixed spot on a continent (all spawns within 120 yd), a unique name, and is either interactable or elite/rare.
 

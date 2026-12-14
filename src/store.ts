@@ -1,4 +1,5 @@
 import type { Side } from './daily'
+import { storagePrefix } from './edition'
 import type { Point } from './geo'
 
 export interface RoundResult {
@@ -16,8 +17,8 @@ export interface InfiniteState {
 }
 
 const SIDE_KEY = 'npc-guessr:side'
-const dailyKey = (day: number, side: Side) => `npc-guessr:day:${day}:${side}`
-const infiniteKey = (side: Side) => `npc-guessr:infinite:${side}`
+const dailyKey = (day: number, side: Side) => `${storagePrefix}day:${day}:${side}`
+const infiniteKey = (side: Side) => `${storagePrefix}infinite:${side}`
 
 function read<T>(key: string, fallback: T): T {
   try {

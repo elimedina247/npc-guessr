@@ -1,3 +1,4 @@
+import { dataUrl, mapArtUrl } from './edition'
 import { WORLD_HEIGHT, WORLD_WIDTH, continents, type MapId, type Point } from './geo'
 import { regionsFrom } from './paint'
 import { chart, type Grid } from './regions'
@@ -42,7 +43,7 @@ interface AtlasFile {
 
 export type Atlas = Awaited<ReturnType<typeof loadAtlas>>
 
-const imageOf = (zone: Zone) => `https://wow.zamimg.com/images/wow/classic/maps/enus/original/${zone.id}.jpg`
+const imageOf = (zone: Zone) => mapArtUrl(zone.id)
 
 function unpack(file: GridFile): Grid {
   const cells = new Uint16Array(file.cols * file.rows)
@@ -61,7 +62,7 @@ function pixelOf(land: Zone, point: Point) {
 }
 
 export async function loadAtlas() {
-  const response = await fetch(`${import.meta.env.BASE_URL}maps.json`)
+  const response = await fetch(dataUrl('maps.json'))
   const file: AtlasFile = await response.json()
   const byId = new Map(file.zones.map((zone) => [zone.id, zone]))
   const grids = new Map(Object.entries(file.grids).map(([map, grid]) => [Number(map), unpack(grid)]))
