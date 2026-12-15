@@ -58,3 +58,7 @@ The zone under the mouse on a continent map is lit, and a click opens it. Its sh
 The map art is about 1002 px wide, which is the game's own size, so zoom stops once an image is shown at 1.5x that (`MAX_UPSCALE` in `src/board.ts`).
 
 Model renders and map images are loaded at runtime from Wowhead's CDN. World of Warcraft and all related art belong to Blizzard Entertainment; this is an unofficial fan project.
+
+## Licence
+
+The code and the built data files are under the GNU GPL v3.0 (`LICENSE`), because the data derives from GPL sources. Credits and the pfQuest MIT notice are in `THIRD-PARTY-NOTICES.md`.

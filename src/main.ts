@@ -42,7 +42,8 @@ app.innerHTML = `
   <main class="layout">
     <aside class="panel"></aside>
     <section class="board"></section>
-  </main>`
+  </main>
+  <footer class="legal">Unofficial fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and its art are trademarks and property of Blizzard Entertainment.</footer>`
 
 const panel = app.querySelector<HTMLElement>('.panel')!
 const pips = app.querySelector<HTMLElement>('.pips')!
