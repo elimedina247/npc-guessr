@@ -17,6 +17,8 @@ The start screen asks for a side, Horde or Alliance. You only get NPCs friendly 
 
 Every five is two famous NPCs, two lesser known and one obscure (`MIX` in `src/daily.ts`), played in a shuffled order and without saying which is which. The daily order is the same for everyone on a side. Progress, the chosen side and the best infinite set are kept in the browser's local storage.
 
+The results screen has a **Copy result** button in both modes. The copied text is the score, one coloured square per NPC, the daily streak when it is two days or more, and a link to the site. The start screen and the daily results show the streak, the number of dailies played and the best daily score for the current version, counted from the saved daily results of either side. A streak stays alive until a whole day is missed.
+
 ## Run
 
 ```
@@ -29,6 +31,8 @@ npm run dev
 ## Deploy
 
 `.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main`. The repository's Pages source (Settings, Pages) must be set to "GitHub Actions". The workflow passes the site's base path to the build, so it works as a project site (`/npc-guessr/`) or on a custom domain without changes.
+
+The workflow also passes the site's public address as `SITE_URL`. When it is set, the build (`vite.config.mjs`) adds the canonical link and the link-preview image tags to the page and writes `sitemap.xml` and `robots.txt`. A build without `SITE_URL` leaves those out, so set it by hand when building anywhere else, for example `SITE_URL=https://example.com/ npm run build`. The preview image is `public/og.png` and the tab icon is `public/favicon.svg`.
 
 ## Data
 

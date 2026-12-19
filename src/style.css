@@ -455,6 +455,33 @@ button {
   text-align: center;
 }
 
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  text-align: center;
+}
+
+.stats div {
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats dt {
+  color: var(--dim);
+  font-size: 12px;
+}
+
 .countdown {
   color: var(--ink);
   font-variant-numeric: tabular-nums;

@@ -64,6 +64,7 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.ch
 const format = (value: number) => value.toLocaleString('en-US')
 const totalOf = (results: RoundResult[]) => results.reduce((sum, result) => sum + result.score, 0)
 const maxTotal = format(MAX_SCORE * ROUNDS)
+const siteUrl = new URL(import.meta.env.BASE_URL, location.href).href
 
 function matching(saved: RoundResult[], picks: Npc[]) {
   const kept: RoundResult[] = []
@@ -78,6 +79,33 @@ function dailyGame(forSide: Side): Game {
   const day = today()
   const picks = pool.dailyPicks(day, forSide)
   return { mode: 'daily', side: forSide, day, picks, results: matching(loadDaily(day, forSide), picks) }
+}
+
+function dailyStats() {
+  const now = today()
+  const sides: Side[] = ['H', 'A']
+  const totals = new Map<number, number>()
+  for (let day = 1; day <= now; day++) {
+    for (const option of sides) {
+      const results = matching(loadDaily(day, option), pool.dailyPicks(day, option))
+      if (results.length >= ROUNDS) totals.set(day, Math.max(totals.get(day) ?? 0, totalOf(results)))
+    }
+  }
+  let streak = 0
+  for (let day = totals.has(now) ? now : now - 1; totals.has(day); day--) streak++
+  return { streak, played: totals.size, best: Math.max(0, ...totals.values()) }
+}
+
+function statsRow() {
+  const stats = dailyStats()
+  if (stats.played === 0) return ''
+  const cell = (value: string, label: string) => `<div><dd>${value}</dd><dt>${label}</dt></div>`
+  return `
+    <dl class="stats">
+      ${cell(String(stats.streak), 'Day streak')}
+      ${cell(String(stats.played), stats.played === 1 ? 'Daily played' : 'Dailies played')}
+      ${cell(format(stats.best), 'Best daily')}
+    </dl>`
 }
 
 function unfinishedSet(forSide: Side): Game | null {
@@ -204,7 +232,8 @@ function showMenu() {
     </div>
     <p class="hint">You get NPCs friendly to your side, and neutral ones always. Each five has two famous NPCs, two lesser known and one obscure, in a mixed order.</p>
     <button type="button" class="primary mode" data-mode="daily"><span>Daily five</span><small>${dailyNote}</small></button>
-    <button type="button" class="secondary mode" data-mode="infinite"><span>Infinite mode</span><small>${infiniteNote}</small></button>`
+    <button type="button" class="secondary mode" data-mode="infinite"><span>Infinite mode</span><small>${infiniteNote}</small></button>
+    ${statsRow()}`
 
   for (const button of panel.querySelectorAll<HTMLButtonElement>('.edition')) {
     button.addEventListener('click', () => chooseEdition(button.dataset.edition === 'classic' ? 'classic' : 'forever'))
@@ -268,7 +297,28 @@ function showOutcome(current: Game, index: number) {
 
 function shareText(current: Game) {
   const squares = current.results.map((result) => tierEmoji[tierOf(result.score)]).join('')
-  return `NPC Guessr ${editionNames[edition]} day ${current.day} · ${sideNames[current.side]}\n${format(totalOf(current.results))} / ${maxTotal}\n${squares}`
+  const what = current.mode === 'daily' ? `day ${current.day}` : 'infinite'
+  const lines = [
+    `NPC Guessr ${editionNames[edition]} ${what} · ${sideNames[current.side]}`,
+    `${format(totalOf(current.results))} / ${maxTotal}`,
+    squares,
+  ]
+  const streak = current.mode === 'daily' ? dailyStats().streak : 0
+  if (streak > 1) lines.push(`🔥 ${streak} day streak`)
+  lines.push(siteUrl)
+  return lines.join('\n')
+}
+
+function wireCopy(button: HTMLButtonElement, current: Game) {
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(shareText(current))
+      button.textContent = 'Copied'
+    } catch {
+      button.textContent = 'Copy failed'
+    }
+    window.setTimeout(() => (button.textContent = 'Copy result'), 1600)
+  })
 }
 
 function countdown() {
@@ -302,10 +352,12 @@ function showSummary(current: Game) {
     </ol>
     ${
       daily
-        ? `<button type="button" class="primary">Copy result</button>
+        ? `<button type="button" class="primary copy">Copy result</button>
+    ${statsRow()}
     <p class="next">New NPCs in <span class="countdown">${countdown()}</span></p>
-    <button type="button" class="secondary">Play infinite mode</button>`
-        : `<button type="button" class="primary">Play again</button>
+    <button type="button" class="secondary again">Play infinite mode</button>`
+        : `<button type="button" class="primary again">Play again</button>
+    <button type="button" class="secondary copy">Copy result</button>
     <p class="next">Best set ${format(loadInfinite(current.side).best)} pts</p>`
     }`
 
@@ -317,24 +369,14 @@ function showSummary(current: Game) {
     })
   }
 
-  const primary = panel.querySelector<HTMLButtonElement>('button.primary')!
-  const nextSet = () => play(unfinishedSet(current.side) ?? newSet(current.side))
+  wireCopy(panel.querySelector<HTMLButtonElement>('button.copy')!, current)
+  panel
+    .querySelector('button.again')!
+    .addEventListener('click', () => play(unfinishedSet(current.side) ?? newSet(current.side)))
   if (!daily) {
-    primary.addEventListener('click', nextSet)
     renderHeader()
     return
   }
-
-  primary.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(shareText(current))
-      primary.textContent = 'Copied'
-    } catch {
-      primary.textContent = 'Copy failed'
-    }
-    window.setTimeout(() => (primary.textContent = 'Copy result'), 1600)
-  })
-  panel.querySelector('button.secondary')!.addEventListener('click', nextSet)
 
   const clock = panel.querySelector<HTMLElement>('.countdown')!
   const timer = window.setInterval(() => {
